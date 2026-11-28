@@ -9,7 +9,7 @@ async function seed(page: Page, mode = 'four', duplicates = 'hide') {
   await page.evaluate(async ({ mode, duplicates }) => {
     const path = '/src/storage/database.ts', settingsPath = '/src/settings/useSettings.ts'
     const { db } = await import(path), { updateSettings } = await import(settingsPath)
-    updateSettings({ actionBar: mode, collectionDisplay: { sort: 'rarity', direction: 'asc', groupBy: 'card', duplicates } })
+    await updateSettings({ actionBar: mode, collectionDisplay: { sort: 'rarity', direction: 'asc', groupBy: 'card', duplicates } })
     await db.drops.bulkAdd(['normal', 'glossy', 'alternative', 'normal'].map((finish, i) => ({
       cardId: 't-classique', finish, artVariant: i === 2 ? 'fullArt' : 'standard', dropId: `viewer-${i}`, status: 'owned', acquiredAt: 1000 + i, updatedAt: 1000 + i,
     })))
@@ -64,6 +64,7 @@ test('D : doublons séparés, favoris par variante et recyclage jusqu’à pile 
     await viewer.getByRole('button', { name: 'Recycler', exact: true }).click()
     await page.getByRole('dialog', { name: 'Recycler cet exemplaire ?', exact: true }).getByRole('button', { name: /^Recycler ·/ }).click()
     if (count > 1) await expect(viewer.locator('.viewer-slide')).toHaveCount(count - 1)
+    await expect(page.locator('.toast, .viewer-message')).toHaveCount(0)
   }
   await expect(viewer).toHaveCount(0); await expect(page.locator('.collection-grid .card')).toHaveCount(0)
 })

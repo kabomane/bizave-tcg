@@ -68,7 +68,7 @@ describe('codes cadeaux hors ligne', () => {
     const amounts = []
     for (let i = 0; i < 3; i++) amounts.push((await claimWeeklyBonus(shop.weekStart, 'fragments', db, now))!)
     await expect(claimWeeklyBonus(shop.weekStart, 'fragments', db, now)).rejects.toThrow(/déjà été réclamée/)
-    expect(amounts.every(amount => amount >= 10 && amount <= 300 && amount % 10 === 0)).toBe(true)
+    expect(amounts.every(amount => amount >= 200 && amount <= 900 && amount % 10 === 0)).toBe(true)
     const fragments = amounts.reduce((sum, amount) => sum + amount, 0)
     expect(await db.player.get('local')).toMatchObject({ fragments, weeklyBonusCredits: { reroll: 0, fragments: 0 } })
 

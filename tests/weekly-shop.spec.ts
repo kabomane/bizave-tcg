@@ -83,27 +83,36 @@ test('une mise à jour en cours de mouvement libère le bouton', async ({ page }
 test('reroll des deux boutiques, achat Lucky et renouvellement le lundi', async ({ page }) => {
   const daily = await page.evaluate(async () => { const path = '/src/storage/database.ts', { db } = await import(path); return await db.dailyShop.get('current') })
   await page.locator('.weekly-lucky .primary-button').click()
-  await page.getByRole('button', { name: 'Bonus suivant', exact: true }).click()
+  const bonuses = page.getByLabel('Sélection des bonus', { exact: true })
+  await bonuses.press('ArrowRight')
+  await expect(page.locator('.weekly-bonus .booster-carousel [role="status"]')).toHaveText('Carte fragments, 2 sur 3')
   const bonusButton = page.locator('.bonus-stage > .shop-buy')
+  const bonusButtonPosition = () => bonusButton.evaluate(button => {
+    const { top, width } = button.getBoundingClientRect()
+    return { top: top + window.scrollY, width }
+  })
   await expect(bonusButton).toBeEnabled()
-  const beforeButton = await bonusButton.boundingBox()
+  const beforeButton = await bonusButtonPosition()
   await page.getByRole('button', { name: 'Réclamer gratuitement', exact: true }).click()
   await expect(page.getByRole('button', { name: /^\+\d+ fragments$/ })).toBeDisabled()
   await expect(page.getByRole('button', { name: 'Réclamée', exact: true })).toBeDisabled()
-  await page.getByRole('button', { name: 'Bonus précédent', exact: true }).click()
+  await page.getByRole('button', { name: 'Bonus suivant', exact: true }).click()
+  await expect(page.locator('.weekly-bonus .booster-carousel [role="status"]')).toHaveText('Reroll, 3 sur 3')
   await expect(bonusButton).toBeEnabled()
-  const afterButton = await bonusButton.boundingBox()
-  expect(afterButton!.y).toBeCloseTo(beforeButton!.y, 0)
-  expect(afterButton!.width).toBeCloseTo(beforeButton!.width, 0)
+  const afterButton = await bonusButtonPosition()
+  expect(afterButton.top).toBeCloseTo(beforeButton.top, 0)
+  expect(afterButton.width).toBeCloseTo(beforeButton.width, 0)
   await page.getByRole('button', { name: /Reroll · 150/ }).click()
   await expect(page.getByRole('button', { name: 'Déjà utilisé', exact: true })).toBeDisabled()
   const state = await page.evaluate(async () => { const path = '/src/storage/database.ts', { db } = await import(path); return { daily: await db.dailyShop.get('current'), weekly: await db.weeklyShop.get('current') } })
   expect(state.daily).toMatchObject({ dayStart: daily.dayStart, renewAt: daily.renewAt, rerollCount: 1 })
   expect(state.weekly.priorBoosters[0].owned).toBe(1)
   await page.clock.setFixedTime(new Date('2026-11-16T00:00:00Z'))
-  await expect(page.getByRole('button', { name: /Reroll · 150/ })).toBeEnabled()
-  await page.getByRole('button', { name: 'Bonus suivant', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Bonus du jour · 1 restant' })).toBeVisible()
+  await bonuses.press('ArrowRight')
   await expect(page.getByRole('button', { name: 'Réclamer gratuitement', exact: true })).toBeEnabled()
+  await page.getByRole('button', { name: 'Bonus suivant', exact: true }).click()
+  await expect(page.getByRole('button', { name: /Reroll · 150/ })).toBeEnabled()
 })
 
 test('minuit renouvelle le quotidien sans perdre les cartes ni modifier la semaine', async ({ page }) => {
@@ -153,11 +162,14 @@ test('taux globaux consultables pour chaque édition et les deux vitrines', asyn
 })
 
 test('Noël actif reste achetable et ses cartes restent temporaires', async ({ page }) => {
-  await page.evaluate(async () => { const path = '/src/settings/useSettings.ts'; (await import(path)).updateSettings({ devEventAlwaysActive: true }) })
+  await page.evaluate(async () => { const path = '/src/settings/useSettings.ts'; await (await import(path)).updateSettings({ devEventAlwaysActive: true }) })
   const buy = page.getByRole('button', { name: 'Acheter merry xmas pour 30 fragments', exact: true })
   await expect(buy).toBeVisible()
   await buy.click()
-  await expect(page.getByRole('button', { name: 'merry xmas ajouté', exact: true })).toBeVisible()
+  const purchased = page.getByRole('button', { name: 'merry xmas ajouté', exact: true })
+  await expect(purchased).toBeEnabled()
+  await purchased.click()
+  await expect.poll(() => page.evaluate(async () => { const path = '/src/storage/database.ts', { db } = await import(path); return (await db.boosterStock.get('christmas-gift'))?.quantity })).toBe(2)
   await page.getByRole('link', { name: 'Vos boosters', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Ouvrir le booster Memory Frame', exact: true })).toBeVisible()
   await page.locator('.phantom-home .booster-carousel-track').press('End')
@@ -169,11 +181,77 @@ test('Noël actif reste achetable et ses cartes restent temporaires', async ({ p
   expect(await page.evaluate(async () => { const path = '/src/storage/database.ts', { db } = await import(path); return await db.drops.count() })).toBe(0)
 })
 
-test('le lot du jour ferme deux heures avant minuit, les cartes restent achetables', async ({ page }) => {
+test('le lot du jour ferme deux minutes avant minuit, les cartes restent achetables', async ({ page }) => {
   const renewAt = await page.evaluate(async () => { const path = '/src/storage/database.ts', { db } = await import(path); return (await db.dailyShop.get('current')).renewAt })
-  await page.clock.setFixedTime(new Date(renewAt - 7200000))
+  const closesAt = renewAt - 120_000
+  await page.clock.setFixedTime(new Date(closesAt - 1))
+  await expect(page.locator('#daily .primary-button')).toHaveText('Acheter le lot')
+  await expect(page.locator('#daily .primary-button')).toBeEnabled()
+  await page.clock.setFixedTime(new Date(closesAt))
   await expect(page.locator('#daily .primary-button')).toHaveText('Ventes fermées')
   await expect(page.locator('#daily .primary-button')).toBeDisabled()
   await expect(page.locator('#daily .card-zone .shop-buy')).toBeEnabled()
-  await expect(page.locator('.weekly-bonus .received-fragment-card')).toHaveCount(2)
+  await expect(page.locator('.weekly-bonus .received-fragment-card')).toHaveCount(3)
+})
+
+test('réclame le bonus du jour en premier et retrouve un bonus au minuit suivant', async ({ page }) => {
+  const getState = () => page.evaluate(async () => {
+    const path = '/src/storage/database.ts', { db } = await import(path)
+    return { renewAt: (await db.dailyShop.get('current')).renewAt, fragments: (await db.player.get('local')).fragments }
+  })
+  const bonus = page.locator('.weekly-bonus'), before = await getState()
+  await expect(bonus.getByRole('heading')).toHaveText('Bonus du jour · 1 restant')
+  await bonus.getByRole('button', { name: 'Réclamer gratuitement' }).click()
+  await expect(bonus.getByRole('heading')).toHaveText('Bonus du jour · 0 restant')
+  await expect(bonus.getByRole('button', { name: /\+\d+ fragments/ })).toBeDisabled()
+  const reward = (await getState()).fragments - before.fragments
+  expect(reward).toBeGreaterThanOrEqual(20)
+  expect(reward).toBeLessThanOrEqual(90)
+  await page.reload()
+  await expect(bonus.getByRole('heading')).toHaveText('Bonus du jour · 0 restant')
+  await page.clock.setFixedTime(new Date(before.renewAt))
+  await expect(bonus.getByRole('heading')).toHaveText('Bonus du jour · 1 restant')
+  await expect(bonus.getByRole('button', { name: 'Réclamer gratuitement' })).toBeEnabled()
+})
+
+test('la navigation mobile se compacte au défilement et retrouve ses libellés en haut', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+  const nav = page.getByRole('navigation', { name: 'Navigation mobile' })
+  await expect(nav.locator('span').first()).toBeVisible()
+  const full = (await nav.boundingBox())!
+  await page.evaluate(() => window.scrollTo({ top: 350, behavior: 'instant' }))
+  await expect(nav.locator('span').first()).toBeHidden()
+  const compact = (await nav.boundingBox())!
+  expect(compact.width).toBeLessThan(full.width)
+  expect(compact.height).toBeLessThan(full.height)
+  await expect(nav.getByRole('link', { name: 'Collection' })).toBeVisible()
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+  await expect(nav.locator('span').first()).toBeVisible()
+})
+
+test.describe('fuseau horaire de Montréal', () => {
+  test.use({ timezoneId: 'America/Toronto' })
+
+  test('les deux boutiques ferment à 23 h 58 et se renouvellent à minuit au Québec', async ({ page }) => {
+    const deadlines = () => page.evaluate(async () => {
+      const path = '/src/storage/database.ts', { db } = await import(path)
+      return [(await db.dailyShop.get('current'))?.renewAt, (await db.weeklyShop.get('current'))?.rerollAt]
+    })
+    const midnight = Date.parse('2026-11-16T05:00:00Z')
+    const daily = page.locator('#daily .primary-button'), weekly = page.locator('.weekly-lucky .primary-button')
+    await page.clock.setFixedTime(new Date('2026-11-15T23:00:00Z'))
+    await expect.poll(deadlines).toEqual([midnight, midnight])
+    await expect(daily).toBeEnabled()
+    await expect(weekly).toBeEnabled()
+
+    await page.clock.setFixedTime(new Date(midnight - 120_000))
+    await expect(daily).toHaveText('Ventes fermées')
+    await expect(weekly).toHaveText('Ventes fermées')
+
+    await page.clock.setFixedTime(new Date(midnight))
+    await expect.poll(deadlines).toEqual([Date.parse('2026-11-17T05:00:00Z'), Date.parse('2026-11-23T05:00:00Z')])
+    await expect(daily).toBeEnabled()
+    await expect(weekly).toBeEnabled()
+  })
 })

@@ -136,7 +136,7 @@ it('agrège uniquement owned, sans IDs/date, et l’export ne modifie aucune tab
   const snapshot = await exportCollection(database)
   expect(snapshot.variants).toEqual([{ ...variant, quantity: 2 }])
   expect(await Promise.all(database.tables.map(table => table.toArray()))).toEqual(before)
-  expect(DATABASE_SCHEMA_VERSION).toBe(13)
+  expect(DATABASE_SCHEMA_VERSION).toBe(14)
 })
 it('valide strictement le fichier et sépare collections, dons et sauvegardes', async () => {
   const { identity } = await setup(), code = await signCollection(identity, [variant]), contents = collectionFileContents(code)

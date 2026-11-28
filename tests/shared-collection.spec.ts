@@ -38,7 +38,7 @@ async function receive(page: Page, code: string) {
   await pasteCollection(page, code)
   await input.getByRole('button', { name: 'Recevoir', exact: true }).click()
 }
-async function memoryKeys(page: Page) { return page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith('bizave.collectionMemory.v1.'))) }
+async function memoryKeys(page: Page) { return page.evaluate(async () => { const path = '/src/storage/database.ts', { db } = await import(path); return db.collectionMemory.toCollection().primaryKeys() }) }
 async function gameState(page: Page) {
   return page.evaluate(async () => {
     const path = '/src/storage/database.ts', { db } = await import(path)
@@ -220,7 +220,7 @@ test('affichage ami indépendant : compteur, choix et préférences communes per
   await display.getByRole('button', { name: 'Fermer', exact: true }).click()
   await expect(viewer).toBeVisible()
   await expect(viewer.locator('.collection-grid > .collection-item')).toHaveCount(2)
-  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('bizave.preferences.v1')!))
+  const stored = await page.evaluate(async () => { const path = '/src/settings/storage.ts'; return (await import(path)).readSettings() })
   expect(stored.collectionDisplay).toMatchObject({ sort: 'value', groupBy: 'format' })
   expect(stored.sharedCollectionDisplay).toMatchObject({ sort: 'rarity', groupBy: 'card' })
   await page.reload()
@@ -364,7 +364,7 @@ test('fiche ami : réception et partage contextuels, deux actions dans Amis', as
 
 test('collection temporaire : filtres, piles, détail en lecture seule et aucun changement au jeu', async ({ page }) => {
   const { code } = await prepare(page), before = await gameState(page)
-  const preferences = await page.evaluate(async () => { const path = '/src/settings/preferences.ts'; return (await import(path)).readLocalPreferences() })
+  const preferences = await page.evaluate(async () => { const path = '/src/settings/storage.ts'; return (await import(path)).readSettings() })
   await receive(page, code)
   const viewer = page.getByRole('dialog', { name: 'Collection de Nana', exact: true })
   await expect(viewer.locator('.title-with-count > span')).toHaveText('6')
@@ -393,7 +393,7 @@ test('collection temporaire : filtres, piles, détail en lecture seule et aucun 
   await page.keyboard.press('Escape'); await viewer.getByRole('button', { name: 'Fermer', exact: true }).click()
   expect(await memoryKeys(page)).toEqual([])
   expect(await gameState(page)).toBe(before)
-  const afterPreferences = await page.evaluate(async () => { const path = '/src/settings/preferences.ts'; return (await import(path)).readLocalPreferences() })
+  const afterPreferences = await page.evaluate(async () => { const path = '/src/settings/storage.ts'; return (await import(path)).readSettings() })
   expect(afterPreferences.collectionDisplay).toEqual(preferences.collectionDisplay)
   expect(afterPreferences.rememberCollections).toBe(preferences.rememberCollections)
 })
@@ -418,7 +418,7 @@ test('mémoire : réouverture, versions anciennes, même seconde et désactivati
   await expect(receiveDialog.getByText(/plus récente/)).toBeVisible()
   await receiveDialog.getByRole('button', { name: 'Consulter seulement' }).click()
   await viewer.getByRole('button', { name: 'Fermer', exact: true }).click()
-  expect(await page.evaluate(id => JSON.parse(localStorage.getItem('bizave.collectionMemory.v1.' + id)!).code, codes.senderId)).toBe(codes.code)
+  expect(await page.evaluate(async id => { const path = '/src/storage/database.ts', { db } = await import(path); return (await db.collectionMemory.get(id))?.code }, codes.senderId)).toBe(codes.code)
   await receive(page, codes.sameTime)
   await expect(receiveDialog.getByText(/même date/)).toBeVisible()
   await receiveDialog.getByRole('button', { name: 'Mémoriser et ouvrir' }).click()
@@ -445,7 +445,7 @@ test('date future, mémoire corrompue, oubli et retrait de contact', async ({ pa
   await receive(page, codes.code)
   await page.getByRole('dialog', { name: 'Collection de Nana', exact: true }).getByRole('button', { name: 'Fermer', exact: true }).click()
   await page.getByRole('dialog', { name: 'Fiche ami', exact: true }).getByRole('button', { name: 'Fermer', exact: true }).click()
-  await page.evaluate(id => localStorage.setItem('bizave.collectionMemory.v1.' + id, '{'), codes.senderId)
+  await page.evaluate(async id => { const path = '/src/storage/database.ts', { db } = await import(path); await db.collectionMemory.update(id, { savedAt: -1 }) }, codes.senderId)
   await openProfile(page)
   const profile = page.getByRole('dialog', { name: 'Fiche ami', exact: true })
   await expect(profile.getByRole('alert')).toContainText('illisible')

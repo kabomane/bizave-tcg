@@ -104,7 +104,7 @@ export function ShopPage() {
           </section>
           <CardOffers key={`${weekly.weekStart}-${weeklyRerollCount(weekly)}`} offers={weekly.offers} title="Vitrine de la semaine" balance={player.fragments} expired={weeklyExpired} onBuy={id => buyWeeklyOffer(weekly.weekStart, id, undefined, undefined, weeklyRerollCount(weekly))} />
         </div>
-        <WeeklyBonusShop key={weekly.weekStart} shop={weekly} balance={player.fragments} credits={player.weeklyBonusCredits} expired={weeklyExpired} onRerolled={() => {}} />
+        <WeeklyBonusShop key={weekly.weekStart} shop={weekly} player={player} expired={weeklyExpired} dailyDayStart={daily?.dayStart} dailyExpired={dailyExpired} />
       </>}
     </section>
     <section className="shop-section" id="permanent" aria-labelledby="permanent-title"><div className="shop-section-head"><h2 id="permanent-title">Permanents</h2><span className="section-note">Toujours disponibles</span></div><PermanentBoosterShop /></section>

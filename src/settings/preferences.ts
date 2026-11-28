@@ -6,7 +6,6 @@ type ActionBarMode = 'four' | 'two'
 export type ShareFormat = 'story' | 'card'
 type TransferMode = 'code' | 'file'
 export type Preferences = { rememberCollections: boolean; theme: ThemePreference; handedness: 'right' | 'left'; transferMode: TransferMode; devCatalog: boolean; devUnlimitedFragments: boolean; devEventAlwaysActive: boolean; collectionDisplay: CollectionDisplay; sharedCollectionDisplay: CollectionDisplay; selectedBoosterId: string; actionBar: ActionBarMode; shareFormat: ShareFormat }
-export const SETTINGS_KEY = 'bizave.preferences.v1'
 export const DEFAULT_PREFERENCES: Preferences = { rememberCollections: false, theme: 'system', handedness: 'right', transferMode: 'code', devCatalog: false, devUnlimitedFragments: false, devEventAlwaysActive: false, collectionDisplay: parseCollectionDisplay(null), sharedCollectionDisplay: parseSharedCollectionDisplay(null), selectedBoosterId: '', actionBar: 'four', shareFormat: 'story' }
 
 export function parsePreferences(value: string | null): Preferences {
@@ -29,11 +28,6 @@ export function parsePreferences(value: string | null): Preferences {
       selectedBoosterId: typeof data.selectedBoosterId === 'string' && /^[a-z0-9][a-z0-9-]{0,79}$/.test(data.selectedBoosterId) ? data.selectedBoosterId : '',
     }
   } catch { return { ...DEFAULT_PREFERENCES } }
-}
-
-export function readLocalPreferences(): Preferences {
-  try { return parsePreferences(localStorage.getItem(SETTINGS_KEY)) }
-  catch { return { ...DEFAULT_PREFERENCES } }
 }
 
 export function resolveTheme(preference: ThemePreference, systemDark: boolean): 'light' | 'dark' {

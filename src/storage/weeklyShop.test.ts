@@ -35,8 +35,8 @@ describe('boutique hebdomadaire persistante', () => {
       ])
       const rewards = [gift, duplicateGift].flatMap(result => result.status === 'fulfilled' ? [result.value!] : [])
       expect(rewards).toHaveLength(1)
-      expect(rewards[0]).toBeGreaterThanOrEqual(10)
-      expect(rewards[0]).toBeLessThanOrEqual(300)
+      expect(rewards[0]).toBeGreaterThanOrEqual(200)
+      expect(rewards[0]).toBeLessThanOrEqual(900)
       expect(rewards[0] % 10).toBe(0)
 
       const rerolls = await Promise.allSettled([
@@ -146,10 +146,11 @@ describe('boutique hebdomadaire persistante', () => {
     await finishOpening(first.id, db)
     expect(await db.openings.count()).toBe(0)
   })
-  it('ferme les ventes deux heures avant, autorise encore l’ouverture et refuse les offres expirées', async () => {
+  it('ferme les ventes deux minutes avant, autorise encore l’ouverture et refuse les offres expirées', async () => {
     const shop = await refreshWeeklyShop(db, now)
-    await buyWeeklyOffer(shop.weekStart, 'booster', db, now)
-    await expect(buyWeeklyOffer(shop.weekStart, 'booster', db, shop.rerollAt - SALES_CLOSE_MS)).rejects.toThrow(/fermées|épuisée/)
+    const closesAt = shop.rerollAt - 120_000
+    await expect(buyWeeklyOffer(shop.weekStart, 'booster', db, closesAt)).rejects.toThrow('fermées')
+    await buyWeeklyOffer(shop.weekStart, 'booster', db, closesAt - 1)
     const opened = await openBooster(WEEKLY_BOOSTER_ID, db, shop.rerollAt - 1)
     await finishOpening(opened.id, db)
     await expect(openBooster(WEEKLY_BOOSTER_ID, db, shop.rerollAt)).rejects.toThrow('expiré')

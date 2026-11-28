@@ -1,5 +1,11 @@
 # Historique des versions
 
+## bizave-tcg.v1.6.3 — 28 novembre 2026
+
+- Annonce **13** avec un code cadeau pour un booster Legenda Completa.
+- Renouvellement des boutiques à minuit local et fermeture des ventes deux minutes avant. Bonus de 20 à 90 fragments par jour et de 200 à 900 par semaine.
+- Options et collections d’amis dans IndexedDB. Barre de navigation compacte au défilement sur mobile et achats répétés pendant l’animation « Ajouté ».
+
 ## Annonce 12 — Hunger Games, 17 novembre 2026
 
 Lots du jour pendant l’événement : **34,65 % Memory Frame, 34,65 % Anima Isekai, 8 % rarity only, 2 % epico stellari, 0,4 % legenda completa et 20,3 % Hunger Games**. Catégories 693/104/203, événement exclusivement Hunger Games. Quantités et remises conservées. Taux habituels archivés dans `docs/taux-boutique-par-defaut.md`.

@@ -19,6 +19,7 @@ export type BoosterDefinition = {
   cardsPerPack: number; sources: CardPoolSource[]; enabled: boolean; order: number
   showInFilters?: boolean
   dailyOnly?: boolean
+  giftable?: boolean
   eventId?: string
   rates?: {
     rarity?: 'default' | Record<Rarity, number>
@@ -36,6 +37,7 @@ export type PlayerStateRow = {
   id: 'local'; fragments: number; freePackStock: number; nextFreePackAt: number | null
   maxObservedClockAt: number; schemaVersion: number
   weeklyBonusCredits?: Partial<Record<WeeklyBonusKind, number>>
+  dailyBonusClaimedAt?: number
 }
 export type OpenRecord = {
   id: string; boosterId: string; boosterTitle?: string; openedAt: number; payment: 'free' | 'fragments' | 'shop'

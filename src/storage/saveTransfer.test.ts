@@ -10,6 +10,9 @@ import { pruneOutbox } from '../exchanges/outbox'
 import { DEFAULT_PREFERENCES } from '../settings/preferences'
 import { ensureInstallation } from './installation'
 import { uuid, variantKey } from '../game/engine'
+import { dailyPeriod } from '../game/dailyShop'
+import { weeklyPeriod } from '../game/weeklyShop'
+import { refreshDailyShop } from './dailyShop'
 import { refreshWeeklyShop } from './weeklyShop'
 
 let source: BizaveDatabase, target: BizaveDatabase
@@ -66,6 +69,27 @@ describe('migration de sauvegarde', () => {
     await importSave(contents, target)
     expect(await target.weeklyShop.get('current')).toEqual(current)
     expect((await target.player.get('local'))?.fragments).toBe(273)
+  })
+  it('importe une sauvegarde issue d’un autre fuseau et renouvelle les deux boutiques à l’heure locale', async () => {
+    const now = Date.now()
+    vi.spyOn(Date, 'now').mockReturnValue(now)
+    await seed()
+    await refreshDailyShop(source)
+    await refreshWeeklyShop(source)
+    const identity = await ensureIdentity(source)
+    const envelope = JSON.parse(await exportToTarget()), payload = JSON.parse(envelope.payload)
+    const [daily] = payload.tables.dailyShop, [weekly] = payload.tables.weeklyShop
+    const offset = 6 * 3600_000
+    daily.dayStart -= offset; daily.renewAt -= offset; daily.bundle.purchased = true; daily.bundle.owned = 1
+    weekly.weekStart -= offset; weekly.rerollAt -= offset; weekly.fragmentsClaimed = true
+    envelope.payload = JSON.stringify(payload)
+    envelope.signature = base64url(new Uint8Array(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, identity.signingPrivateKey, canonicalSavePayload(envelope.payload))))
+    await importSave(JSON.stringify(envelope), target)
+    expect(await target.dailyShop.get('current')).toMatchObject({ ...dailyPeriod(now), bundle: { purchased: false, owned: 0 } })
+    expect(await target.weeklyShop.get('current')).toMatchObject(weeklyPeriod(now))
+    expect((await target.weeklyShop.get('current'))?.fragmentsClaimed).toBeUndefined()
+    expect((await target.player.get('local'))?.fragments).toBe(273)
+    expect(await target.openings.count()).toBe(1)
   })
   it('importe une sauvegarde du schéma 10 avec son historique d’achats et ses stocks', async () => {
     await seed()
@@ -185,7 +209,8 @@ describe('migration de sauvegarde', () => {
     expect(await target.usedSaveTransfers.count()).toBe(3)
     expect(await target.usedSaveTransfers.get(previousSave.transferId)).toEqual(previousSave)
     expect(await target.usedSaveTransfers.get(prepared.payload.transferId)).toBeDefined()
-    expect(await target.accountState.get('local')).toMatchObject({ status: 'active', preferences: { theme: 'dark' } })
+    expect(await target.accountState.get('local')).toMatchObject({ status: 'active' })
+    expect((await target.preferences.get('local'))?.values.theme).toBe('dark')
     await expect(importSave(contents, target)).rejects.toThrow(/déjà été importée/)
     expect(await target.drops.count()).toBe(2)
     expect(await target.recycledCards.count()).toBe(1)
@@ -361,7 +386,8 @@ describe('suppression du compte', () => {
     expect(after.signingPublicJwk).not.toEqual(before.signingPublicJwk)
     expect(await source.player.get('local')).toMatchObject({ freePackStock: 5, fragments: 0, nextFreePackAt: null, schemaVersion: DATABASE_SCHEMA_VERSION })
     for (const table of source.tables.filter(t => !['player', 'identity', 'definitions', 'accountState', 'installation', 'version'].includes(t.name))) expect(await table.count(), table.name).toBe(0)
-    expect(await source.accountState.get('local')).toEqual({ id: 'local', status: 'active', preferences: DEFAULT_PREFERENCES })
+    expect(await source.accountState.get('local')).toEqual({ id: 'local', status: 'active' })
+    expect(await source.preferences.count()).toBe(0)
   })
 
   it('efface aussi un fichier en attente et ne réutilise pas l’identité supprimée', async () => {

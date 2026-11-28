@@ -1,5 +1,9 @@
 # Codes cadeaux hors ligne
 
+## Legenda Completa — annonce 13
+
+Le code `KQRG-6S3W-JGF2-8U49` donne un booster Legenda Completa, une fois par sauvegarde. Il expire le 29 novembre 2026 à 23 h 07, heure de Paris. Le booster rejoint la réserve et garantit cinq cartes légendaires.
+
 ## Hunger Games — annonce 12
 
 Le code public `9WVA-5G7Q-H3UG-PCHA` donne **un booster Hunger Games**, une seule fois par sauvegarde. Il expire le **30 novembre 2026 à 00 h, heure de Paris** (29 novembre à 23 h UTC). Les boosters événement rejoignent la même réserve que les achats ; leur titre apparaît dans la confirmation. La version applicative reste à 1.6.2.

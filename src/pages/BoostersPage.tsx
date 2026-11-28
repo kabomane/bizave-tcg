@@ -30,7 +30,7 @@ import { dailyDefinition } from '../game/dailyShop'
 import { openDailyBooster } from '../storage/dailyShop'
 import '../styles/christmas.css'
 
-function RechargeClock({ at }: { at: number }) { const now = useNow(); return <span className="recharge-clock"><Clock3 size={12} />{formatDuration(at - now, { hours: false })}</span> }
+function RechargeClock({ at }: { at: number }) { const now = useNow(); return <span className="recharge-clock stock-pill"><Clock3 size={12} />{formatDuration(at - now, { hours: false })}</span> }
 const openingCard = (cardId: string) => (cardById.get(cardId) ?? christmasCardById.get(cardId))!
 const PACK_OPENING_MS = 960 // Fan transition plus the longest stagger in booster-pack.css.
 
@@ -83,12 +83,10 @@ export function BoostersPage() {
   const canOpen = !!booster && ((booster.access.type === 'free' && stock.freePackStock > 0) || purchasedQuantity(booster.id, stockRows) > 0)
   const reserve = stageBooster ? tearing && openingView ? openingView.quantity : purchasedQuantity(stageBooster.id, stockRows) : 0
   useEffect(() => {
-    if (booster && selectedBoosterId !== booster.id) {
-      try { updateSettings({ selectedBoosterId: booster.id }) } catch { /* Selection falls back without affecting game storage. */ }
-    }
+    if (booster && selectedBoosterId !== booster.id) void updateSettings({ selectedBoosterId: booster.id }).catch(() => {})
   }, [booster, selectedBoosterId])
-  function select(id: string) {
-    try { updateSettings({ selectedBoosterId: id }); setError('') } catch (e) { setError(errorText(e)) }
+  async function select(id: string) {
+    try { await updateSettings({ selectedBoosterId: id }); setError('') } catch (e) { setError(errorText(e)) }
   }
   useEffect(() => {
     if (pending && !tearing) revealRoot.current?.querySelector<HTMLElement>('.card, .card-back')?.focus({ preventScroll: true })
@@ -152,7 +150,18 @@ export function BoostersPage() {
   }
   return <section className="phantom-home">
     <BoosterSectionHeading title={<>Vos <em>boosters</em></>} linkTo="/boutique" linkLabel="Boutique" onShowRates={stageBooster ? () => setShowRates(true) : undefined} />
-    {stageBooster ? <div className="phantom-stage"><div className="phantom-shadow" /><BoosterCarousel choices={stageChoices} selectedId={stageBooster.id} onSelect={select} onOpen={open} disabled={busy} canOpen={canOpen} tearing={tearing} /><div className="pack-status"><div className="phantom-stock" aria-label={stageBooster.access.type === 'free' ? `${stock.freePackStock} boosters disponibles sur ${FREE_PACK_CAPACITY}` : `${reserve} boosters achetés`}>{stageBooster.access.type === 'free' && <div className="stock-meter">{Array.from({ length: FREE_PACK_CAPACITY }, (_, i) => <span key={i} className={i < stock.freePackStock ? 'charged' : ''} />)}</div>}<span className="booster-stock-count">{stageBooster.access.type === 'free' && <><strong>{stock.freePackStock}</strong> / {FREE_PACK_CAPACITY}</>}{reserve > 0 && <span className="purchased-pack-reserve" aria-label={`${reserve} boosters achetés`}>+ {reserve}</span>}</span>{stageBooster.access.type === 'free' && stock.nextFreePackAt !== null && <RechargeClock at={stock.nextFreePackAt} />}</div></div></div> : <EmptyState icon={<PackageOpen size={25} />} title="Aucun booster disponible." action={<Link to="/boutique" className="secondary-button">Boutique <ArrowRight size={14} /></Link>}>Vos prochains paquets apparaîtront ici.</EmptyState>}
+    {stageBooster ? <div className="phantom-stage">
+      <div className="phantom-shadow" />
+      <BoosterCarousel choices={stageChoices} selectedId={stageBooster.id} onSelect={select} onOpen={open} disabled={busy} canOpen={canOpen} tearing={tearing} />
+      <div className="pack-status"><div className="phantom-stock">
+        {stageBooster.access.type === 'free' && <div className="stock-pill" role="group" aria-label={`${stock.freePackStock} boosters disponibles sur ${FREE_PACK_CAPACITY}`}>
+          <div className="stock-meter" aria-hidden="true">{Array.from({ length: FREE_PACK_CAPACITY }, (_, i) => <span key={i} className={i < stock.freePackStock ? 'charged' : ''} />)}</div>
+          <span className="booster-stock-count"><strong>{stock.freePackStock}</strong> / {FREE_PACK_CAPACITY}</span>
+        </div>}
+        {reserve > 0 && <span className="purchased-pack-reserve stock-pill" aria-label={`${reserve} boosters achetés`}>+ {reserve}</span>}
+        {stageBooster.access.type === 'free' && stock.nextFreePackAt !== null && <><span className="stock-separator" aria-hidden="true" /><RechargeClock at={stock.nextFreePackAt} /></>}
+      </div></div>
+    </div> : <EmptyState icon={<PackageOpen size={25} />} title="Aucun booster disponible." action={<Link to="/boutique" className="secondary-button">Boutique <ArrowRight size={14} /></Link>}>Vos prochains paquets apparaîtront ici.</EmptyState>}
     <ErrorNotice error={error} />
     {showRates && stageBooster && <RatesViewer entries={[{ id: stageBooster.id, title: stageBooster.title, meta: `${stageBooster.cardsPerPack} carte${stageBooster.cardsPerPack > 1 ? 's' : ''} par booster`, rates: resolveBoosterRates(stageBooster) }]} onClose={() => setShowRates(false)} />}
   </section>

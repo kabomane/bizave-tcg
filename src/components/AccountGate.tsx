@@ -1,31 +1,16 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Download, Trash2 } from 'lucide-react'
 import { db } from '../storage/database'
 import { deleteAccount, downloadSaveFile } from '../storage/saveTransfer'
-import { resetSettings, updateSettings } from '../settings/useSettings'
 import { errorText } from './format'
 import { ErrorNotice, Modal } from './ui'
 
 export function AccountGate({ children }: { children: ReactNode }) {
   const account = useLiveQuery(async () => await db.accountState.get('local') ?? { id: 'local' as const, status: 'active' as const }, [], null)
   const [error, setError] = useState(''), [deleting, setDeleting] = useState(false), [busy, setBusy] = useState(false)
-  useEffect(() => {
-    if (!account) return
-    if (account.status === 'exported') {
-      Promise.resolve().then(resetSettings).catch(() => setError('La partie est transférée, mais les options du navigateur n’ont pas pu être effacées.'))
-    } else if ('preferences' in account && account.preferences) {
-      // Retain pending preferences until localStorage succeeds; retry safely after refresh.
-      db.transaction('rw', db.accountState, async () => {
-        const current = await db.accountState.get('local')
-        if (current?.status !== 'active' || !current.preferences) return
-        updateSettings(current.preferences)
-        await db.accountState.put({ id: 'local', status: 'active' })
-      }).catch(e => setError(errorText(e)))
-    }
-  }, [account])
-  if (!account || (account.status === 'active' && 'preferences' in account && account.preferences)) return <main className="boot-screen"><span className="brand-glyph">b.</span><ErrorNotice error={error} />{error && <button className="secondary-button" onClick={() => location.reload()}>Réessayer</button>}</main>
+  if (!account) return <main className="boot-screen"><span className="brand-glyph">b.</span></main>
   if (account.status === 'active') return children
   return <main className="save-download-page">
     <span className="brand">bizave<span>TCG</span></span>

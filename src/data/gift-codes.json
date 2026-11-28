@@ -164,5 +164,15 @@
     },
     "issuedAt": 1794944545304,
     "expiresAt": 1795993200000
+  },
+  {
+    "codeHash": "65433c0b779cd80f66f854827fe813ef09c551a98eef310a11305b9147dbb6b8",
+    "reward": {
+      "type": "booster",
+      "boosterId": "legenda-completa",
+      "quantity": 1
+    },
+    "issuedAt": 1795903637417,
+    "expiresAt": 1795990037417
   }
 ]

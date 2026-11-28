@@ -2,8 +2,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { cards } from '../data/cards'
 import { createDailyShop, rollDailyBundle, eligibleDailyEntries, rollDailyCards } from '../game/dailyShop'
 import { uuid } from '../game/engine'
-import { buyDailyBundle, buyDailyCard, openDailyBooster, refreshDailyShop } from './dailyShop'
-import { BizaveDatabase } from './database'
+import { buyDailyBundle, buyDailyCard, claimDailyBonus, openDailyBooster, refreshDailyShop } from './dailyShop'
+import { BizaveDatabase, DATABASE_SCHEMA_VERSION } from './database'
 import { buyBooster, finishOpening, initializeDatabase, refreshRecharge } from './services'
 import { claimWeeklyBonus, refreshWeeklyShop } from './weeklyShop'
 import { exportSave, importSave, parseSaveFile } from './saveTransfer'
@@ -94,13 +94,34 @@ it('renouvelle le quotidien au reroll, conserve les packs achetés et refuse les
   const next = (await db.dailyShop.get('current'))!
   expect(await refreshDailyShop(db, now)).toEqual(next)
 })
-it('ferme le lot exactement deux heures avant minuit, mais autorise les cartes et les ouvertures', async () => {
+it('ferme le lot exactement deux minutes avant minuit et autorise encore les cartes et les ouvertures', async () => {
   const shop = (await db.dailyShop.get('current'))!
   shop.cards = createDailyShop(cards, now, () => .5).cards
   await db.dailyShop.put(shop)
-  await expect(buyDailyBundle(shop.dayStart, db, shop.renewAt - 7200000)).rejects.toThrow('fermées')
-  await buyDailyCard(shop.dayStart, '0', db, shop.renewAt - 7200000)
+  const closesAt = shop.renewAt - 120_000
+  await expect(buyDailyBundle(shop.dayStart, db, closesAt)).rejects.toThrow('fermées')
+  await buyDailyBundle(shop.dayStart, db, closesAt - 1)
+  await buyDailyCard(shop.dayStart, '0', db, closesAt)
   expect(await db.drops.count()).toBe(1)
+  await expect(openDailyBooster(shop.dayStart, shop.bundle.boosterId, db, shop.renewAt - 1)).resolves.toMatchObject({ boosterId: shop.bundle.boosterId })
+})
+it('attribue le bonus une seule fois entre onglets et rerolls, puis le renouvelle à minuit', async () => {
+  const daily = await refreshDailyShop(db, now), weekly = await refreshWeeklyShop(db, now)
+  const second = new BizaveDatabase(db.name)
+  try {
+    const claims = await Promise.allSettled([claimDailyBonus(daily.dayStart, db, now), claimDailyBonus(daily.dayStart, second, now)])
+    const rewards = claims.flatMap(claim => claim.status === 'fulfilled' ? [claim.value] : [])
+    expect(rewards).toHaveLength(1)
+    expect(rewards[0]).toBeGreaterThanOrEqual(20)
+    expect(rewards[0]).toBeLessThanOrEqual(90)
+    expect(rewards[0] % 10).toBe(0)
+    expect((await db.player.get('local'))?.fragments).toBe(100000 + rewards[0])
+    await claimWeeklyBonus(weekly.weekStart, 'reroll', db, now)
+    await expect(claimDailyBonus(daily.dayStart, db, now)).rejects.toThrow('déjà été réclamé')
+    const next = await refreshDailyShop(db, daily.renewAt)
+    await expect(claimDailyBonus(daily.dayStart, db, daily.renewAt)).rejects.toThrow('renouvelée')
+    await expect(claimDailyBonus(next.dayStart, db, daily.renewAt)).resolves.toEqual(expect.any(Number))
+  } finally { second.close() }
 })
 it('respecte les cartes temporaires de Noël même après désactivation de l’événement', async () => {
   const shop = (await db.dailyShop.get('current'))!
@@ -132,14 +153,26 @@ it('transfère le lot courant et renouvelle un import expiré sans perdre l’ou
     expect(await target.drops.count()).toBe(5)
   } finally { await target.delete() }
 })
-it('réserve legenda completa au quotidien, y compris pour les cadeaux et les stocks ordinaires', async () => {
-  await expect(buyBooster('legenda-completa', db, now)).rejects.toThrow('boutique')
-  await db.boosterStock.put({ boosterId: 'legenda-completa', quantity: 1, updatedAt: now })
-  await expect(openBooster('legenda-completa', db, now)).rejects.toThrow('indisponible')
+it('permet d’offrir, transférer et ouvrir legenda completa en plus du lot du jour', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(now)
+  const boosterId = 'legenda-completa', target = new BizaveDatabase('daily-gift-' + uuid())
   const code = 'ZZZZ-ZZZZ-ZZZZ-ZZZZ', hash = await hashGiftCode(code)
-  giftCodeByHash.set(hash, { codeHash: hash, issuedAt: now - 1000, expiresAt: now + 1000, reward: { type: 'booster', boosterId: 'legenda-completa', quantity: 1 } })
-  try { await expect(redeemGiftCode(code, db, now)).rejects.toThrow('indisponible') } finally { giftCodeByHash.delete(hash) }
-  expect((await db.player.get('local'))!.fragments).toBe(100000)
+  giftCodeByHash.set(hash, { codeHash: hash, issuedAt: now - 1000, expiresAt: now + 1000, reward: { type: 'booster', boosterId, quantity: 1 } })
+  try {
+    await expect(buyBooster(boosterId, db, now)).rejects.toThrow('boutique')
+    await expect(openBooster(boosterId, db, now)).rejects.toThrow('possédez aucun exemplaire')
+    await redeemGiftCode(code, db, now)
+    expect(await db.boosterStock.get(boosterId)).toMatchObject({ quantity: 1 })
+    await initializeDatabase(target, now)
+    const file = await exportSave((await ensureInstallation(target)).installationId, DEFAULT_PREFERENCES, db)
+    await importSave(file, target)
+    await expect(redeemGiftCode(code, target, now)).rejects.toThrow('déjà été utilisé')
+    const opening = await openBooster(boosterId, target, now)
+    expect(opening.results).toHaveLength(5)
+    expect(opening.results.map(drop => cards.find(card => card.id === drop.cardId)?.rarity)).toEqual(Array(5).fill('legendary'))
+    expect(await target.boosterStock.get(boosterId)).toMatchObject({ quantity: 0 })
+    expect(await target.player.get('local')).toMatchObject({ fragments: 100000, freePackStock: 5 })
+  } finally { giftCodeByHash.delete(hash); await target.delete() }
 })
 it('transfère la journée en cours avec son stock, son prix et ses cartes vendues', async () => {
   vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(now)
@@ -160,7 +193,7 @@ it('transfère la journée en cours avec son stock, son prix et ses cartes vendu
 })
 it('migre une partie du schéma 12 sans remise à zéro ni création rétroactive de boutique', async () => {
   const name = 'daily-migration-' + uuid(), legacy = new Dexie(name)
-  legacy.version(12).stores(Object.fromEntries(db.tables.filter(t => t.name !== 'dailyShop').map(t => [t.name, [t.schema.primKey.src, ...t.schema.indexes.map(i => i.src)].join(',')])))
+  legacy.version(12).stores(Object.fromEntries(db.tables.filter(t => !['dailyShop', 'preferences', 'collectionMemory'].includes(t.name)).map(t => [t.name, [t.schema.primKey.src, ...t.schema.indexes.map(i => i.src)].join(',')])))
   const player = { ...(await db.player.get('local'))!, schemaVersion: 12 }
   await legacy.table('player').put(player)
   await legacy.table('boosterStock').put({ boosterId: 'anima-isekai', quantity: 3, updatedAt: now })
@@ -168,7 +201,7 @@ it('migre une partie du schéma 12 sans remise à zéro ni création rétroactiv
   const upgraded = new BizaveDatabase(name)
   try {
     await initializeDatabase(upgraded, now)
-    expect(await upgraded.player.get('local')).toEqual({ ...player, schemaVersion: 13 })
+    expect(await upgraded.player.get('local')).toEqual({ ...player, schemaVersion: DATABASE_SCHEMA_VERSION })
     expect((await upgraded.boosterStock.get('anima-isekai'))!.quantity).toBe(3)
     expect(await upgraded.dailyShop.count()).toBe(0)
     await refreshDailyShop(upgraded, now)

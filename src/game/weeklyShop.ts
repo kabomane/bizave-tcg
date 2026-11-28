@@ -6,7 +6,7 @@ import type { ArtVariant, BoosterDefinition, CardDefinition, Finish, Rarity } fr
 export const WEEKLY_BOOSTER_ID = 'weekly-mystery'
 export const WEEKLY_BOOSTER_TITLE = 'lucky boost'
 export const WEEKLY_BOOSTER_COLORS = { primary: '#446658', secondary: '#15271f', shine: '#e5d6aa', glow: '#8bad8a' }
-export const SALES_CLOSE_MS = 2 * 60 * 60 * 1000
+export const SALES_CLOSE_MS = 2 * 60 * 1000
 export const WEEKLY_REROLL_PRICE = 150
 const MAX_WEEKLY_BOOSTER_STOCK = 4
 export const WEEKLY_SHOWCASE_RATES = {
@@ -35,29 +35,23 @@ export function priorWeeklyBoosters(shop: WeeklyShopRow) {
   return shop.priorBoosters ?? (shop.priorBooster ? [shop.priorBooster] : [])
 }
 
-const parisDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' })
-export function parisParts(time: number) {
-  return Object.fromEntries(parisDate.formatToParts(time).filter(p => p.type !== 'literal').map(p => [p.type, Number(p.value)]))
-}
-export function parisMidnight(calendarDate: number) {
-  let result = calendarDate
-  for (let i = 0; i < 3; i++) {
-    const p = parisParts(result)
-    result += calendarDate - Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second)
-  }
-  return result
+export function localMidnight(date: Date, days: number) {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days).getTime()
 }
 export function weeklyPeriod(now: number) {
-  const p = parisParts(now), day = Date.UTC(p.year, p.month - 1, p.day)
-  const monday = day - ((new Date(day).getUTCDay() + 6) % 7) * 86400_000
-  return { weekStart: parisMidnight(monday), rerollAt: parisMidnight(monday + 7 * 86400_000) }
+  const date = new Date(now), daysSinceMonday = (date.getDay() + 6) % 7
+  return { weekStart: localMidnight(date, -daysSinceMonday), rerollAt: localMidnight(date, 7 - daysSinceMonday) }
+}
+export function isCurrentWeeklyPeriod(shop: WeeklyShopRow, now: number) {
+  const { weekStart, rerollAt } = weeklyPeriod(now)
+  return shop.weekStart === weekStart && shop.rerollAt === rerollAt
 }
 const int = (min: number, max: number, rng: Rng) => min + Math.floor(rng() * (max - min + 1))
 const round10 = (value: number) => Math.max(10, Math.round(value / 10) * 10)
 const variation = (rng: Rng) => .8 + (rng() + rng()) * .2
 
-export function rollFragmentReward(rng: Rng = secureRandom) {
-  return round10((int(10, 300, rng) + int(10, 300, rng)) / 2)
+export function rollFragmentReward(min: number, max: number, rng: Rng = secureRandom) {
+  return round10((int(min, max, rng) + int(min, max, rng)) / 2)
 }
 export function redistributeRates<T extends string>(defaults: Record<T, number>, present: T[]): Record<T, number> {
   const keys = Object.keys(defaults) as T[], total = present.reduce((sum, key) => sum + defaults[key], 0)
@@ -152,14 +146,15 @@ function validWeeklyBooster(definition: BoosterDefinition, catalogue: CardDefini
 }
 
 /** Validate imported weekly state before it can supply prices, stock or pools. */
-export function validWeeklyShop(value: unknown, catalogue: CardDefinition[]): value is WeeklyShopRow {
+export function validWeeklyShop(value: unknown, catalogue: CardDefinition[], { allowForeignPeriod = false } = {}): value is WeeklyShopRow {
   try {
     if (!value || typeof value !== 'object') return false
     const eligible = catalogue.filter(card => !card.promoNumber && !card.eventId)
     const row = value as WeeklyShopRow, b = row.booster, d = b.definition
     const integer = (n: number) => Number.isSafeInteger(n) && n >= 0
     const price = (n: number) => integer(n) && n > 0 && n % 10 === 0
-    if (row.id !== 'current' || !integer(row.weekStart) || weeklyPeriod(row.weekStart).weekStart !== row.weekStart || weeklyPeriod(row.weekStart).rerollAt !== row.rerollAt) return false
+    if (row.id !== 'current' || !integer(row.weekStart) || !integer(row.rerollAt) || row.rerollAt <= row.weekStart) return false
+    if (!allowForeignPeriod && !isCurrentWeeklyPeriod(row, row.weekStart)) return false
     if (![b.stock, b.remaining, b.owned].every(integer) || b.stock < 1 || b.stock > MAX_WEEKLY_BOOSTER_STOCK || b.remaining + b.owned > b.stock || !price(b.price)) return false
     if (!validWeeklyBooster(d, eligible) || d.access.type !== 'shop' || d.access.price !== b.price) return false
     if (row.rerollUsed !== undefined && row.rerollUsed !== true) return false

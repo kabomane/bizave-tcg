@@ -4,7 +4,7 @@ La page `/boutique` suit la maquette fournie : Aujourd’hui (lot et carrousel d
 
 Chaque sauvegarde reçoit un lot personnel de 5 à 10 boosters identiques, remisé de 5 à 20 %. La catégorie puis l’édition utilisent le moteur pondéré existant. Les probabilités sans événement sont Memory Frame 44,8 %, Anima Isekai 44,8 %, rarity only 8 %, epico stellari 2 %, legenda completa 0,4 %. Le prix remisé est arrondi une seule fois au fragment entier.
 
-Legenda completa coûte normalement 1 600 fragments et garantit cinq légendaires, avec les finitions et illustrations ordinaires. Son indicateur `dailyOnly` interdit les canaux gratuits, permanents et cadeaux. Il utilise le même moteur d’ouverture que les autres éditions.
+Legenda completa coûte normalement 1 600 fragments et garantit cinq légendaires, avec les finitions et illustrations ordinaires. Il est disponible dans le lot du jour et via des codes cadeaux dédiés. Il utilise le même moteur d’ouverture que les autres éditions.
 
 La vitrine propose 0 à 3 modèles distincts, aux taux standards. Le prix utilise le même utilitaire `showcasePrice` que la semaine : référence ×2,75, variation triangulaire et arrondi à dix. Chaque offre s’achète une seule fois.
 
@@ -12,7 +12,7 @@ La vitrine propose 0 à 3 modèles distincts, aux taux standards. Le prix utilis
 
 - `DAILY_EVENT_CATEGORY_WEIGHT = 0` : aucun poids événementiel n’a encore été approuvé. Les événements actifs sont éligibles techniquement ; augmenter cette constante prendra de la masse aux classiques en conservant les spéciaux à 10,4 %. Noël reste achetable séparément lorsque son événement est actif.
 - `DAILY_CARD_COUNT_WEIGHTS = { 0: 1, 1: 1, 2: 1, 3: 1 }` : répartition uniforme provisoire.
-- Le lot entier est acheté en une seule fois. Les ventes du lot ferment deux heures avant minuit. Le reroll hebdomadaire renouvelle aussi le lot et les cartes du jour ; les packs déjà achetés restent ouvrables jusqu’à minuit. Les anciennes offres sont refusées grâce au compteur de reroll.
+- Le lot entier est acheté en une seule fois. Les ventes du lot ferment deux minutes avant minuit. Le reroll hebdomadaire renouvelle aussi le lot et les cartes du jour ; les packs déjà achetés restent ouvrables jusqu’à minuit. Les anciennes offres sont refusées grâce au compteur de reroll.
 
 Ces constantes sont dans `src/game/dailyShop.ts`.
 
@@ -20,11 +20,11 @@ Ces constantes sont dans `src/game/dailyShop.ts`.
 
 Le schéma Dexie **13** ajoute `dailyShop`, avec une seule ligne `current`. Les achats et le stock restant sont conservés dans cette ligne, sans journal ni archive des journées. Les transactions relisent la journée attendue, le solde et le stock ; les clics concurrents et les onglets obsolètes sont contrôlés.
 
-Le renouvellement utilise les minuits civils Europe/Paris (23 ou 25 heures aux changements d’heure) et l’horloge maximale observée. Il remplace les offres et supprime les boosters quotidiens fermés. Les cartes acquises et les résultats d’une ouverture engagée restent conservés. Le retour au premier plan, l’entretien du jeu et la page ouverte vérifient les échéances.
+Le renouvellement a lieu à minuit dans le fuseau horaire de l’appareil, changements d’heure compris. Il remplace les offres et supprime les boosters quotidiens fermés. Les cartes acquises et les résultats d’une ouverture engagée restent conservés. Le retour au premier plan, l’entretien du jeu et la page ouverte vérifient les échéances avec l’horloge maximale observée.
 
 Les exemplaires du lot apparaissent dans une entrée distincte de Vos boosters, sans lien supplémentaire sur l’offre. `openDailyBooster` consomme uniquement `dailyShop/current.bundle.owned`, sans modifier le stock gratuit ni `boosterStock`. Une édition événementielle conserve ses règles temporaires jusqu’à la fin de son offre du jour.
 
-L’import/export valide cette table, accepte les anciens schémas sans quotidien et renouvelle les offres expirées. La migration d’une partie 1.5.0 n’impose aucune remise à zéro. Le garde de fin de bêta reste inchangé.
+L’import/export valide cette table et accepte les anciens schémas sans quotidien. Les offres sont régénérées si leur période diffère de celle de l’appareil. La migration d’une partie 1.5.0 n’impose aucune remise à zéro. Le garde de fin de bêta reste inchangé.
 
 ## Archive et vérification
 

@@ -1,10 +1,11 @@
-import { SALES_CLOSE_MS } from '../game/weeklyShop'
+import { rollFragmentReward, SALES_CLOSE_MS } from '../game/weeklyShop'
 import { cards } from '../data/cards'
 import { christmasBooster, christmasCards } from '../data/christmas'
 import { createDailyShop, dailyDefinition, dailyPeriod, validDailyShop } from '../game/dailyShop'
 import { drawPack, uuid } from '../game/engine'
 import type { OpenRecord } from '../game/types'
 import { fragmentPurchaseCost } from '../settings/development'
+import { readSettings } from '../settings/storage'
 import { assertAccountActive } from './accountGuard'
 import { db, type BizaveDatabase } from './database'
 import { discover } from './discoveries'
@@ -14,12 +15,12 @@ export async function settleDailyShop(database: BizaveDatabase, now: number, cre
   const current = await database.dailyShop.get('current')
   if (!current && !create) return undefined
   if (current && current.dayStart === dailyPeriod(now).dayStart && validDailyShop(current, cards)) return current
-  const next = createDailyShop(cards, now)
+  const next = createDailyShop(cards, now, undefined, await readSettings(database))
   await database.dailyShop.put(next)
   return next
 }
 export async function refreshDailyShop(database = db, now = Date.now()) {
-  return database.transaction('rw', [database.player, database.dailyShop, database.accountState], async () => {
+  return database.transaction('rw', [database.player, database.dailyShop, database.accountState, database.preferences], async () => {
     await assertAccountActive(database)
     const player = await database.player.get('local')
     if (!player) throw new Error('La sauvegarde locale est indisponible.')
@@ -37,13 +38,24 @@ async function readActiveDailyShop(database: BizaveDatabase, dayStart: number, n
   if (!validDailyShop(shop, cards)) throw new Error('La boutique du jour est invalide. Actualisez les offres.')
   return { player, shop, time }
 }
-export async function buyDailyBundle(dayStart: number, database = db, now = Date.now(), expectedRerollCount = 0) {
+export async function claimDailyBonus(dayStart: number, database = db, now = Date.now()) {
   return database.transaction('rw', [database.player, database.dailyShop, database.accountState], async () => {
+    const { player, time } = await readActiveDailyShop(database, dayStart, now)
+    if (player.dailyBonusClaimedAt !== undefined && player.dailyBonusClaimedAt >= dayStart) throw new Error('Le bonus du jour a déjà été réclamé.')
+    const amount = rollFragmentReward(20, 90)
+    const fragments = player.fragments + amount
+    if (!Number.isSafeInteger(fragments)) throw new Error('Le solde de fragments est trop élevé.')
+    await database.player.put({ ...player, fragments, dailyBonusClaimedAt: time, maxObservedClockAt: time })
+    return amount
+  })
+}
+export async function buyDailyBundle(dayStart: number, database = db, now = Date.now(), expectedRerollCount = 0) {
+  return database.transaction('rw', [database.player, database.dailyShop, database.accountState, database.preferences], async () => {
     const { player, shop, time } = await readActiveDailyShop(database, dayStart, now)
     if ((shop.rerollCount ?? 0) !== expectedRerollCount) throw new Error('La boutique du jour a été renouvelée. Actualisez les offres.')
     if (time >= shop.renewAt - SALES_CLOSE_MS) throw new Error('Les ventes du lot sont fermées avant le renouvellement.')
     if (shop.bundle.purchased) throw new Error('Ce lot a déjà été acheté.')
-    const cost = fragmentPurchaseCost(shop.bundle.price)
+    const cost = fragmentPurchaseCost(shop.bundle.price, await readSettings(database))
     if (player.fragments < cost) throw new Error('Vous n’avez pas assez de fragments.')
     await database.player.put({ ...player, fragments: player.fragments - cost, maxObservedClockAt: time })
     shop.bundle.purchased = true; shop.bundle.owned = shop.bundle.quantity
@@ -51,12 +63,12 @@ export async function buyDailyBundle(dayStart: number, database = db, now = Date
   })
 }
 export async function buyDailyCard(dayStart: number, offerId: string, database = db, now = Date.now(), expectedRerollCount = 0) {
-  return database.transaction('rw', [database.player, database.dailyShop, database.accountState, database.drops, database.discoveries], async () => {
+  return database.transaction('rw', [database.player, database.dailyShop, database.accountState, database.drops, database.discoveries, database.preferences], async () => {
     const { player, shop, time } = await readActiveDailyShop(database, dayStart, now)
     if ((shop.rerollCount ?? 0) !== expectedRerollCount) throw new Error('La boutique du jour a été renouvelée. Actualisez les offres.')
     const offer = shop.cards.find(o => o.id === offerId)
     if (!offer || offer.sold) throw new Error('Cette offre est épuisée.')
-    const cost = fragmentPurchaseCost(offer.price)
+    const cost = fragmentPurchaseCost(offer.price, await readSettings(database))
     if (player.fragments < cost) throw new Error('Vous n’avez pas assez de fragments.')
     await database.player.put({ ...player, fragments: player.fragments - cost, maxObservedClockAt: time })
     const card = { dropId: uuid(), cardId: offer.cardId, finish: offer.finish, artVariant: offer.artVariant }

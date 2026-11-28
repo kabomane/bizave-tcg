@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { Download, Gem, LoaderCircle, Send, Share2, Star, X } from 'lucide-react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useNavigate } from 'react-router-dom'
@@ -35,7 +35,7 @@ export function CardViewer(props: CardViewerProps) {
 function Viewer({ entries, initialIndex, onClose, preview, receivedFrom }: { receivedFrom?: string; entries: CollectionEntry[]; initialIndex: number; onClose: () => void; preview: boolean }) {
   const { actionBar: preferredActionBar, collectionDisplay, handedness } = useSettings()
   const actionBar = receivedFrom ? 'four' : preferredActionBar
-  const { drops, notify } = useGame()
+  const { drops } = useGame()
   const navigate = useNavigate()
   const [position, setPosition] = useState({ key: entries[initialIndex]?.key, index: initialIndex })
   const found = entries.findIndex(entry => entry.key === position.key)
@@ -45,7 +45,6 @@ function Viewer({ entries, initialIndex, onClose, preview, receivedFrom }: { rec
   const favorite = favorites.some(row => row.key === variantKey(entry.card))
   const [sheet, setSheet] = useState<'recycle' | 'share' | null>(null)
   const [busy, setBusy] = useState(false), [error, setError] = useState('')
-  const [message, setMessage] = useState('')
   const { image, error: shareError } = useShareImage(entry.card, definition)
   const dialog = useRef<HTMLDialogElement>(null), carousel = useRef<ViewerCarouselHandle>(null), dock = useRef<HTMLDivElement>(null)
   const actionLock = useRef(false)
@@ -59,7 +58,6 @@ function Viewer({ entries, initialIndex, onClose, preview, receivedFrom }: { rec
     document.body.classList.add('card-viewer-open')
     return () => { el.close(); document.body.classList.remove('card-viewer-open'); unlock(); if (origin?.isConnected) origin.focus({ preventScroll: true }) }
   }, [])
-  useEffect(() => { if (!message) return; const timer = setTimeout(() => setMessage(''), 3500); return () => clearTimeout(timer) }, [message])
   useLayoutEffect(() => {
     const measure = () => { const box = dock.current!.getBoundingClientRect(); setBounds({ left: box.left, width: box.width, bottom: window.innerHeight - box.bottom }) }
     const observer = new ResizeObserver(measure)
@@ -84,9 +82,7 @@ function Viewer({ entries, initialIndex, onClose, preview, receivedFrom }: { rec
     try {
       await recycleDrops([entry.ids[entry.ids.length - 1]], true)
       setSheet(null)
-      const text = `Recyclée · +${value} fragments`
-      if (entries.length === 1 && entry.ids.length === 1) { notify(text); onClose() }
-      else setMessage(text)
+      if (entries.length === 1 && entry.ids.length === 1) onClose()
     } catch (e) { setError(errorText(e)) } finally { actionLock.current = false; setBusy(false) }
   }
   function share() {
@@ -113,7 +109,6 @@ function Viewer({ entries, initialIndex, onClose, preview, receivedFrom }: { rec
     <div className="viewer-dots">{entries.length > 1 && entries.map((item, i) => <button key={item.key} aria-current={i === index ? 'true' : undefined} aria-label={`${FINISH_LABELS[item.card.finish]}, ${ART_LABELS[item.card.artVariant]}, ${obtained(item).toLowerCase()}`} onClick={() => move(i)}><FinishDot card={item.card} active={i === index} /></button>)}</div></div>
     <div ref={dock} className="viewer-dock">{actionBar === 'four' && <>{favoriteButton}{shareButton}</>}{!receivedFrom && <><button className="viewer-give" disabled={!actionable || busy} onClick={() => { onClose(); navigate('/envoyer/' + entry.ids[entry.ids.length - 1]) }}><Send size={21} /><span>Donner</span></button><button aria-label="Recycler" disabled={!actionable || busy} onClick={() => openSheet('recycle')}><span className="viewer-recycle-icon"><Gem size={21} /><small>+{value}</small></span><span>Recycler{actionBar === 'two' && ` · +${value}`}</span></button></>}</div>
     {(error || shareError) && <div className="viewer-error"><ErrorNotice error={error || shareError || ''} /></div>}
-    {message && <div className="viewer-message" role="status">{message}</div>}
     {sheet && <ActionSheet title={sheet === 'recycle' ? 'Recycler cet exemplaire ?' : 'Image de partage'} className="viewer-sheet" style={bounds} onClose={() => { if (!busy) setSheet(null) }}>
       <div className="action-sheet-group">{sheet === 'recycle' ? <><p><strong>Recycler cet exemplaire ?</strong>{quantity === 1 && 'C’est votre dernier exemplaire de cette variante. '}La carte sera détruite pour {value} fragments.</p><ErrorNotice error={error} /><button className="action-sheet-danger" disabled={busy} onClick={recycle}>Recycler · +{value}</button></> : image && <><div className="share-preview"><img src={image.url} alt={`Image de partage : ${definition.title}`} /><span>Appui long pour l’enregistrer</span></div><a className="action-sheet-download" href={image.url} download={image.file.name}><Download size={17} />Télécharger</a></>}</div>
       <button className="action-sheet-group action-sheet-cancel" disabled={busy} onClick={() => setSheet(null)}>Annuler</button>

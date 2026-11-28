@@ -45,5 +45,5 @@ export const boosters: BoosterDefinition[] = [{
   access: { type: 'shop', price: 1600, listed: false }, cardsPerPack: 5,
   sources: [{ type: 'rarities', rarities: ['legendary'] }],
   rates: { rarity: { common: 0, uncommon: 0, rare: 0, epic: 0, legendary: 100 }, finish: 'default', illustration: 'default' },
-  enabled: true, order: 5, showInFilters: false, dailyOnly: true,
+  enabled: true, order: 5, showInFilters: false, dailyOnly: true, giftable: true,
 }]

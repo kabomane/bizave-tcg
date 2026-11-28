@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it } from 'vitest'
 import { cards, cardById } from '../data/cards'
 import { boosters } from '../data/boosters'
 import { activeEventBoosters, eventBoosters, eventCards } from '../data/events'
@@ -6,6 +6,7 @@ import { drawPack, resolveBoosterPool, uuid } from '../game/engine'
 import { createWeeklyShop } from '../game/weeklyShop'
 import { createDailyShop } from '../game/dailyShop'
 import { DEFAULT_PREFERENCES } from '../settings/preferences'
+import { updateSettings } from '../settings/storage'
 import { BizaveDatabase } from './database'
 import { ensureInstallation } from './installation'
 import { exportSave, importSave } from './saveTransfer'
@@ -15,11 +16,11 @@ import { buyDailyBundle, openDailyBooster } from './dailyShop'
 const now = Date.parse('2026-11-14T12:00:00Z')
 let db: BizaveDatabase
 beforeEach(async () => {
-  vi.stubGlobal('localStorage', { getItem: () => '{"devEventAlwaysActive":true}' })
   db = new BizaveDatabase('events-' + uuid())
   await initializeDatabase(db, now)
+  await updateSettings({ devEventAlwaysActive: true }, db)
 })
-afterEach(async () => { vi.unstubAllGlobals(); await db.delete() })
+afterEach(async () => { await db.delete() })
 
 it('isole les douze cartes événement des boosters actuels, même par liste, groupe ou rareté', () => {
   expect(eventCards).toHaveLength(12)
@@ -78,7 +79,7 @@ it('achète un lot Hunger Games remisé puis conserve sa carte permanente', asyn
 })
 
 it.each(eventBoosters.filter(booster => booster.id === 'new-year-2027'))('$title reste désactivé par défaut sans débit ni consommation du stock', async booster => {
-  vi.stubGlobal('localStorage', { getItem: () => null })
+  await updateSettings({ devEventAlwaysActive: false }, db)
   await db.player.update('local', { fragments: 100 })
   await db.boosterStock.put({ boosterId: booster.id, quantity: 1, updatedAt: now })
   expect(activeEventBoosters().map(event => event.id)).toEqual(['hunger-games-2026'])
@@ -90,7 +91,7 @@ it.each(eventBoosters.filter(booster => booster.id === 'new-year-2027'))('$title
 })
 
 it.each(eventBoosters)('$title coûte 30 fragments et conserve sa carte après révélation et rechargement', async booster => {
-  if (booster.id === 'hunger-games-2026') vi.stubGlobal('localStorage', { getItem: () => null })
+  if (booster.id === 'hunger-games-2026') await updateSettings({ devEventAlwaysActive: false }, db)
   await db.player.update('local', { fragments: 30 })
   const purchases = await Promise.allSettled([buyBooster(booster.id, db, now), buyBooster(booster.id, db, now)])
   expect(purchases.filter(p => p.status === 'fulfilled')).toHaveLength(1)
@@ -103,7 +104,7 @@ it.each(eventBoosters)('$title coûte 30 fragments et conserve sa carte après r
   expect(await db.discoveries.count()).toBe(1)
   expect(await db.player.get('local')).toMatchObject({ fragments: 0, freePackStock: 5 })
   expect((await db.boosterStock.get(booster.id))?.quantity).toBe(0)
-  vi.stubGlobal('localStorage', { getItem: () => null })
+  await updateSettings({ devEventAlwaysActive: false }, db)
   await advanceReveal(opening.id, db)
   expect(await openBooster(booster.id, db, now)).toEqual({ ...opening, revealedCount: 1 })
   await finishOpening(opening.id, db)
@@ -122,7 +123,6 @@ it.each(eventBoosters)('$title transfère sa carte permanente et reprend son ouv
     await initializeDatabase(target, now)
     const contents = await exportSave((await ensureInstallation(target)).installationId, DEFAULT_PREFERENCES, db)
     await importSave(contents, target)
-    vi.stubGlobal('localStorage', { getItem: () => null })
     expect(await openBooster(booster.id, target, now)).toEqual(opening)
     expect(await target.definitions.get(opening.results[0].cardId)).toMatchObject({ eventId: booster.eventId })
     expect(await target.drops.get(opening.results[0].dropId)).toMatchObject({ ...opening.results[0], status: 'owned' })

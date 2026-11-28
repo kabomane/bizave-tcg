@@ -86,7 +86,7 @@ test('envoi : sélecteur partagé, curseur précis, clavier, création et copie 
 
 test('réglage accéléré, envoi clavier par fichier et codes accessibles après retrait du dernier ami', async ({ page }) => {
   await seed(page)
-  await page.evaluate(() => localStorage.setItem('bizave.preferences.v1', JSON.stringify({ transferMode: 'file' })))
+  await page.evaluate(async () => { const path = '/src/settings/storage.ts'; await (await import(path)).updateSettings({ transferMode: 'file' }) })
   await page.goto('/fragments')
   for (const key of ['Enter', 'Space']) {
     await page.getByRole('button', { name: 'Envoyer', exact: true }).click()

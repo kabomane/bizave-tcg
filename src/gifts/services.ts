@@ -1,6 +1,7 @@
 import { boosters } from '../data/boosters'
 import { eventBoosters } from '../data/events'
 import { cardById } from '../data/cards'
+import { canUseBoosterStock } from '../game/boosterAvailability'
 import { uuid } from '../game/engine'
 import type { CardDropRow } from '../game/types'
 import { db } from '../storage/database'
@@ -30,7 +31,7 @@ export async function redeemGiftCode(code: string, database = db, now?: number) 
   const grants = reward.type === 'booster' ? [reward] : reward.type === 'boosters' ? reward.boosters : []
   if (!Array.isArray(grants) || reward.type === 'boosters' && !grants.length || new Set(grants.map(item => item.boosterId)).size !== grants.length) throw new Error('Ce cadeau est indisponible.')
   for (const grant of grants) {
-    if (![...boosters, ...eventBoosters].some(item => item.id === grant.boosterId && item.enabled && !item.dailyOnly)) throw new Error('Le booster de ce cadeau est indisponible.')
+    if (![...boosters, ...eventBoosters].some(item => item.id === grant.boosterId && item.enabled && canUseBoosterStock(item))) throw new Error('Le booster de ce cadeau est indisponible.')
     if (!Number.isSafeInteger(grant.quantity) || grant.quantity <= 0) throw new Error('Ce cadeau est indisponible.')
   }
   const fragments = reward.type === 'fragments' ? reward.amount : reward.type === 'booster' ? reward.fragments ?? 0 : 0

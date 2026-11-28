@@ -65,7 +65,6 @@
 .share-loading { animation: shareSpin 1s linear infinite; }
 .viewer-error { position: absolute; bottom: calc(104px + env(safe-area-inset-bottom)); left: 14px; right: 14px; text-align: center; pointer-events: none; }
 .viewer-error .error-notice { display: inline-block; background: #17171ee6; color: #ffb4b4; border-radius: 12px; padding: 8px 12px; font-size: 12px; }
-.viewer-message { position: absolute; z-index: 4; left: 50%; bottom: calc(110px + env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 10px 16px; border-radius: 16px; background: #22232aee; color: #f2efe8; white-space: nowrap; font-size: 12px; }
 .action-sheet { position: fixed; top: auto; bottom: calc(14px + env(safe-area-inset-bottom)); left: 14px; right: 14px; margin: 0; padding: 0; width: auto; max-width: none; max-height: calc(100dvh - 30px); border: 0; background: none; color: #f2efe8; outline: none; overflow-y: auto; color-scheme: dark; }
 .action-sheet::backdrop { background: #0008; }
 .action-sheet-group { background: #2a2b2ff5; backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); border-radius: 18px; overflow: hidden; }
@@ -95,7 +94,13 @@
   .mobile-nav { left: 14px; right: 14px; bottom: calc(14px + env(safe-area-inset-bottom)); height: 70px; padding: 6px; border: 1px solid var(--line); border-radius: 24px; background: color-mix(in srgb, var(--page) 94%, transparent); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); box-shadow: 0 8px 36px #0001; }
   .mobile-nav a.active { color: var(--accent); }
   .mobile-nav a.active::before { display: none; }
+  .mobile-nav.is-compact { left: max(14px, calc(50% - 116px)); right: max(14px, calc(50% - 116px)); height: 52px; padding: 3px 6px; }
+  .mobile-nav.is-compact a { height: 44px; border-radius: 16px; }
+  .mobile-nav.is-compact a span { display: none; }
   .main-content { padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 599px) and (prefers-reduced-motion: no-preference) {
+  .mobile-nav { transition: left .2s ease, right .2s ease, height .2s ease, padding .2s ease; }
 }
 .booster-carousel .carousel-previous, .booster-carousel .carousel-next { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: color-mix(in srgb,var(--page) 50%,transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
 .booster-carousel-dots > span { background: var(--muted); opacity: .32; width: 7px; height: 7px; }

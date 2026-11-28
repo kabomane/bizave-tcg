@@ -1,6 +1,6 @@
-# bizave-tcg.v1.6.2
+# bizave-tcg.v1.6.3
 
-Version **bizave-tcg.v1.6.2** de **Bizave TCG**. Quatre boosters permanents : **Memory Frame**, 220 cartes, **Anima Isekai**, 220 cartes, **epico stellari**, 72 cartes partagées, et **rarity only**, 74 cartes rares. Le catalogue compte 454 modèles illustrés, dont 12 cartes événement permanentes et les promos Bizave TCG bêta (PR-001) et Merry Wifemas (PR-002).
+Version **bizave-tcg.v1.6.3** de **Bizave TCG**. Quatre boosters permanents : **Memory Frame**, 220 cartes, **Anima Isekai**, 220 cartes, **epico stellari**, 72 cartes partagées, et **rarity only**, 74 cartes rares. Le catalogue compte 454 modèles illustrés, dont 12 cartes événement permanentes et les promos Bizave TCG bêta (PR-001) et Merry Wifemas (PR-002).
 
 Jeu de collection privé et statique. React, Vite, TypeScript, Tailwind CSS v4, Dexie/IndexedDB. Aucun serveur applicatif, compte en ligne ou paiement.
 
@@ -199,7 +199,7 @@ Chaque build publie un identifiant technique indépendant des notes. Un bandeau 
 
 ### Page de mise à jour
 
-`src/data/update.ts` contient `UPDATE_VERSION` (actuellement 12) et `UPDATE_NOTE`. Lors d’une nouvelle annonce de mise à jour, incrémenter le compteur et remplacer la note. Le passage en 1.5.0 a son propre écran de transition.
+`src/data/update.ts` contient `UPDATE_VERSION` (actuellement 13) et `UPDATE_NOTE`. Lors d’une nouvelle annonce de mise à jour, incrémenter le compteur et remplacer la note. Le passage en 1.5.0 a son propre écran de transition.
 
 Au chargement uniquement, avant l’initialisation de la sauvegarde, l’app distingue un nouveau joueur d’une partie déjà existante. Un nouveau joueur sans clé reçoit directement le compteur actuel dans `localStorage.updated` et entre dans le jeu. Un joueur existant dont `updated` est absent, invalide ou inférieur au compteur passe par `/mise-a-jour`. Cette page autonome affiche « Bizave TCG a été mis à jour », la note et un bouton Continuer centré en bas. Continuer mémorise le compteur et redirige vers Boosters ; recharger avant confirmation présente à nouveau la page. Une valeur supérieure au compteur courant est conservée, notamment en cas de retour à une ancienne version.
 
@@ -207,7 +207,9 @@ La clé `updated` reste hors d’IndexedDB et des transferts de sauvegarde. Aucu
 
 Quand les outils de développement sont disponibles (`VITE_DEV_CATALOG`), Options propose un interrupteur **Page de mise à jour**, identique au Mode dev : activé, il remet `updated` à 0 ; désactivé, il mémorise le compteur actuel. Aucune navigation immédiate : recharger permet de tester la page. Comme le Mode dev, cet interrupteur est masqué dans le build de production actuel.
 
-Dexie `bizave-tcg` conserve `drops`, `discoveries`, `player`, `openings`, `recycledCards`, `identity`, `friends`, `outbox`, `usedTransfers`, `boosterStock`, `boosterPurchases`, `usedGiftCodes`, `favorites` et les définitions d’archive. Les tables `accountState` et `usedSaveTransfers` conservent le verrou, le fichier en attente, les options à appliquer et les migrations reçues ; `installation` conserve l’ID propre à cet appareil. Le schéma courant est la version 13. Il ajoute la boutique journalière dans `dailyShop/current`, sans historique. Voir [le quotidien](docs/boutique-journaliere.md). Le schéma 11 a ajouté la boutique hebdomadaire personnelle dans `weeklyShop` (sur `/boutique`). La table `boosterPurchases` est conservée pour la compatibilité des sauvegardes. Les achats n’y ajoutent plus de lignes. Voir [la boutique hebdomadaire](docs/boutique-hebdomadaire.md). La base canonique reste bizave-tcg. Les mises à jour ordinaires conservent les cartes détenues, les fragments et les ouvertures en cours. Le protocole simplifié utilise une nouvelle base avant publication : les anciennes identités et les formats FR1/TR1 ne sont pas repris. `localStorage` conserve le choix visuel du booster et les options d’interface sous `bizave.preferences.v1`, dont `sharedCollectionDisplay` pour toutes les collections amies. Les codes mémorisés utilisent `bizave.collectionMemory.v1.<playerUuid>`, sans table ni migration.
+Dexie `bizave-tcg` conserve `drops`, `discoveries`, `player`, `openings`, `recycledCards`, `identity`, `friends`, `outbox`, `usedTransfers`, `boosterStock`, `boosterPurchases`, `usedGiftCodes`, `favorites` et les définitions d’archive. Les tables `accountState` et `usedSaveTransfers` conservent le verrou, le fichier en attente et les migrations reçues. `installation` conserve l’ID propre à cet appareil. Le schéma 13 a ajouté la boutique journalière dans `dailyShop/current`. Le schéma 11 a ajouté la boutique hebdomadaire personnelle dans `weeklyShop`. La table `boosterPurchases` est conservée pour la compatibilité des sauvegardes. Les achats n’y ajoutent plus de lignes. [Boutique journalière](docs/boutique-journaliere.md) · [Boutique hebdomadaire](docs/boutique-hebdomadaire.md)
+
+Le schéma courant, 14, ajoute `preferences` pour les options et le booster sélectionné, ainsi que `collectionMemory` pour les instantanés d’amis. Les options repartent des valeurs par défaut lors du passage depuis `localStorage`. Les mises à jour ordinaires conservent les cartes détenues, les fragments et les ouvertures en cours. [Partage de collection](docs/partage-collection.md)
 
 Une variante est `(cardId, finish, artVariant)`. Un exemplaire possède un `dropId` UUID v4 permanent. Les découvertes restent enregistrées après recyclage ou envoi. Les statuts `outgoing` et `recycled` empêchent les réutilisations incohérentes.
 

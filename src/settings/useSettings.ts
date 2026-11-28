@@ -1,32 +1,24 @@
 import { useSyncExternalStore } from 'react'
-import { parsePreferences, readLocalPreferences, resolveTheme, SETTINGS_KEY } from './preferences'
-import type { Preferences } from './preferences'
+import { liveQuery } from 'dexie'
+import { DEFAULT_PREFERENCES, resolveTheme, type Preferences } from './preferences'
+import { readSettings } from './storage'
 
-let preferences = readLocalPreferences()
+let preferences = DEFAULT_PREFERENCES
 const listeners = new Set<() => void>()
 const system = window.matchMedia('(prefers-color-scheme: dark)')
 function applyTheme() { document.documentElement.dataset.theme = resolveTheme(preferences.theme, system.matches) }
 function emit() { applyTheme(); listeners.forEach(listener => listener()) }
 
-// Runs before React and database initialization, avoiding a light flash on startup.
 applyTheme()
 system.addEventListener('change', emit)
-window.addEventListener('storage', event => {
-  if (event.key === SETTINGS_KEY || event.key === null) { preferences = readLocalPreferences(); emit() }
-})
 
-export function updateSettings(patch: Partial<Preferences>) {
-  const next = parsePreferences(JSON.stringify({ ...preferences, ...patch }))
-  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(next)) }
-  catch { throw new Error('Impossible de mémoriser les options. Autorisez le stockage du navigateur puis réessayez.') }
-  preferences = next
-  emit()
+function applyPreferences(values: Preferences) { preferences = values; emit() }
+
+export async function initializeSettings() {
+  applyPreferences(await readSettings())
+  liveQuery(() => readSettings()).subscribe({ next: applyPreferences })
 }
-export function resetSettings() {
-  localStorage.removeItem(SETTINGS_KEY)
-  preferences = parsePreferences(null)
-  emit()
-}
+export { updateSettings } from './storage'
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener) } }
 export function useSettings() { return useSyncExternalStore(subscribe, () => preferences) }
 export function useResolvedTheme() { return useSyncExternalStore(subscribe, () => resolveTheme(preferences.theme, system.matches)) }

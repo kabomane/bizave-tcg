@@ -1,9 +1,10 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it } from 'vitest'
 import { christmasBooster, christmasCardById, christmasCards } from '../data/christmas'
 import { cards } from '../data/cards'
 import { boosters } from '../data/boosters'
 import { resolveBoosterPool, uuid } from '../game/engine'
 import { DEFAULT_PREFERENCES } from '../settings/preferences'
+import { updateSettings } from '../settings/storage'
 import { BizaveDatabase } from './database'
 import { ensureInstallation } from './installation'
 import { exportSave, importSave } from './saveTransfer'
@@ -12,11 +13,11 @@ import { advanceReveal, buyBooster, finishOpening, initializeDatabase, openBoost
 const now = Date.parse('2026-12-25T12:00:00Z')
 let db: BizaveDatabase
 beforeEach(async () => {
-  vi.stubGlobal('localStorage', { getItem: () => '{"devEventAlwaysActive":true}' })
   db = new BizaveDatabase('christmas-' + uuid())
   await initializeDatabase(db, now)
+  await updateSettings({ devEventAlwaysActive: true }, db)
 })
-afterEach(async () => { vi.unstubAllGlobals(); await db.delete() })
+afterEach(async () => { await db.delete() })
 
 it('sépare les vingt cadeaux temporaires et PR-002 des pools habituels', () => {
   expect(christmasCards).toHaveLength(20)
@@ -59,7 +60,7 @@ it('masque le stock de Noël hors événement sans retirer les exemplaires achet
   const id = christmasBooster.id
   await db.player.update('local', { fragments: 200 })
   await buyBooster(id, db, now)
-  vi.stubGlobal('localStorage', { getItem: () => null })
+  await updateSettings({ devEventAlwaysActive: false }, db)
   await expect(buyBooster(id, db, now)).rejects.toThrow(/disponible en boutique/)
   await expect(openBooster(id, db, now)).rejects.toThrow(/indisponible/)
   expect((await db.boosterStock.get(id))?.quantity).toBe(1)

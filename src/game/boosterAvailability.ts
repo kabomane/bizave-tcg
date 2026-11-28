@@ -8,8 +8,13 @@ const byOrder = (a: BoosterDefinition, b: BoosterDefinition) => a.order - b.orde
 export function shopOffer(booster: BoosterDefinition) {
   return booster.access.type === 'shop' ? booster.access : booster.access.shop
 }
+export function canUseBoosterStock(booster: BoosterDefinition) {
+  return !booster.dailyOnly || booster.giftable === true
+}
 export function availableBoosters(definitions: readonly BoosterDefinition[], stock: readonly BoosterStockRow[]) {
-  return definitions.filter(booster => booster.enabled && !booster.dailyOnly && (booster.access.type === 'free' || purchasedQuantity(booster.id, stock) > 0)).sort(byOrder)
+  return definitions.filter(booster => booster.enabled && canUseBoosterStock(booster) && (
+    (!booster.dailyOnly && booster.access.type === 'free') || purchasedQuantity(booster.id, stock) > 0
+  )).sort(byOrder)
 }
 export function shopBoosters(definitions: readonly BoosterDefinition[]) {
   return definitions.filter(booster => {

@@ -4,13 +4,13 @@ import gifts from '../src/data/gift-codes.json' with { type: 'json' }
 import { hashGiftCode } from '../src/gifts/format'
 import { expandSettings } from './settings-helpers'
 
-test('le cadeau annoncé offre un Hunger Games, une seule fois, puis sa carte permanente', async ({ page }) => {
+test('le cadeau annoncé offre un legenda completa une seule fois et ouvre cinq cartes légendaires', async ({ page }) => {
   const code = UPDATE_NOTE.match(/[A-Z2-9]{4}(?:-[A-Z2-9]{4}){3}/)?.[0]
   expect(code).toBeTruthy()
   const hash = await hashGiftCode(code!)
   const gift = gifts.find(item => item.codeHash === hash)!
-  expect(gift.reward).toEqual({ type: 'booster', boosterId: 'hunger-games-2026', quantity: 1 })
-  expect(gift.expiresAt).toBe(Date.parse('2026-11-30T00:00:00+01:00'))
+  expect(gift.reward).toEqual({ type: 'booster', boosterId: 'legenda-completa', quantity: 1 })
+  expect(gift.expiresAt - gift.issuedAt).toBe(24 * 60 * 60 * 1000)
   await page.clock.install({ time: gift.issuedAt + 1 })
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/parametres')
@@ -18,17 +18,17 @@ test('le cadeau annoncé offre un Hunger Games, une seule fois, puis sa carte pe
   const input = page.getByRole('textbox', { name: 'Code cadeau', exact: true })
   await input.fill(code!)
   await page.getByRole('button', { name: 'Utiliser', exact: true }).click()
-  await expect(page.locator('#gift-note')).toHaveText('1 booster Hunger Games ajouté à vos boosters.')
+  await expect(page.locator('#gift-note')).toHaveText('1 booster legenda completa ajouté à vos boosters.')
   await input.fill(code!)
   await page.getByRole('button', { name: 'Utiliser', exact: true }).click()
   await expect(page.locator('#gift-note')).toContainText('déjà été utilisé')
   await page.goto('/')
   await page.locator('.booster-carousel-track').press('End')
-  await page.getByRole('button', { name: 'Ouvrir le booster Hunger Games', exact: true }).click()
-  await page.getByRole('button', { name: 'Révéler la carte', exact: true }).click()
-  await page.getByRole('button', { name: /Voir le récapitulatif$/ }).click()
-  await expect(page.getByText('Dans votre collection.', { exact: true })).toBeVisible()
-  await expect(page.locator('.event-opening .recap-grid .card')).toHaveCount(1)
+  await page.getByRole('button', { name: 'Ouvrir le booster legenda completa', exact: true }).click()
+  await page.getByRole('button', { name: 'Révéler la première carte', exact: true }).click()
+  for (let i = 0; i < 4; i++) await page.getByRole('button', { name: /Carte suivante$/ }).click()
+  await page.getByRole('button', { name: /Voir les cartes obtenues$/ }).click()
+  await expect(page.locator('.recap-grid .card[data-rarity="legendary"]')).toHaveCount(5)
 })
 
 test('les anciens codes cadeaux sont retirés et ne créditent plus rien', async ({ page }) => {

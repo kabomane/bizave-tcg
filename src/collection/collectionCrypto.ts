@@ -55,9 +55,9 @@ export async function readCollection(code: string, database: BizaveDatabase = db
   return verifyCollection(result.code, friend ? [friend] : [])
 }
 
-export async function memoryDecision(snapshot: VerifiedCollection, friends: readonly FriendContactRow[], storage?: Storage): Promise<MemoryDecision> {
+export async function memoryDecision(snapshot: VerifiedCollection, friends: readonly FriendContactRow[], database = db): Promise<MemoryDecision> {
   let memory: CollectionMemory | null
-  try { memory = readCollectionMemory(snapshot.senderId, storage) } catch { return 'invalid' }
+  try { memory = await readCollectionMemory(snapshot.senderId, database) } catch { return 'invalid' }
   if (!memory) return 'new'
   let previous: VerifiedCollection
   try {

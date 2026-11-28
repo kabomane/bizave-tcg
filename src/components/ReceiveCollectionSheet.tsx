@@ -6,7 +6,7 @@ import { readCollection, memoryDecision, type VerifiedCollection } from '../coll
 import { readCollectionFile } from '../collection/collectionFile'
 import { FUTURE_COLLECTION_SECONDS, saveCollectionMemory } from '../collection/collectionMemory'
 import { COLLECTION_LIMITS } from '../collection/snapshotCodec'
-import { readLocalPreferences } from '../settings/preferences'
+import { readSettings } from '../settings/storage'
 import { useSettings } from '../settings/useSettings'
 import { Modal, ErrorNotice } from './ui'
 import { errorText } from './format'
@@ -29,7 +29,7 @@ export function ReceiveCollectionSheet({ onClose, expectedSender, expectedName }
       if (!alive.current) return
       setSnapshot(verified)
       const future = verified.issuedAt > Math.floor(Date.now() / 1000) + FUTURE_COLLECTION_SECONDS
-      if (!readLocalPreferences().rememberCollections) { setNotice('Aperçu temporaire : cette collection n’est pas mémorisée.'); setOpened(true); return }
+      if (!(await readSettings()).rememberCollections) { setNotice('Aperçu temporaire : cette collection n’est pas mémorisée.'); setOpened(true); return }
       try {
         const decision = await memoryDecision(verified, await db.friends.toArray())
         if (!alive.current) return
@@ -40,7 +40,7 @@ export function ReceiveCollectionSheet({ onClose, expectedSender, expectedName }
         if (decision === 'invalid') warnings.push('La collection mémorisée est illisible ou ne se vérifie plus. La remplacer ?')
         if (warnings.length) { setConfirmation(warnings); return }
         if (decision === 'identical') setNotice('Cette collection est déjà en mémoire.')
-        else if (readLocalPreferences().rememberCollections) saveCollectionMemory(verified)
+        else if (!await saveCollectionMemory(verified)) setNotice('Aperçu temporaire : cette collection n’est pas mémorisée.')
       } catch (e) { setNotice(errorText(e)) }
       setOpened(true)
     } catch (e) { if (alive.current) setError(errorText(e)) } finally { inFlight.current = false; if (alive.current) setBusy(false) }
@@ -50,7 +50,7 @@ export function ReceiveCollectionSheet({ onClose, expectedSender, expectedName }
     inFlight.current = true; setBusy(true)
     try {
       const verified = await readCollection(snapshot.code)
-      if (readLocalPreferences().rememberCollections) { saveCollectionMemory(verified); setNotice('') }
+      if (await saveCollectionMemory(verified)) setNotice('')
       else setNotice('Aperçu temporaire : cette collection n’est pas mémorisée.')
       setConfirmation([]); setOpened(true)
     } catch (e) { setError(errorText(e)); setConfirmation([]); setSnapshot(null) } finally { inFlight.current = false; setBusy(false) }

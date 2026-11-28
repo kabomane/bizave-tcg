@@ -67,8 +67,8 @@ export function CollectionPage() {
   if (viewerKey && !viewerItem) { setViewerKey(null); setPreviewFavoriteKeys(null) }
   const openEntry = useCallback((entry: CollectionEntry) => { setPreviewFavoriteKeys(favoriteKeys); setViewerKey(allItems.find(item => item.entries.some(candidate => candidate.key === entry.key))?.key ?? entry.key) }, [favoriteKeys, allItems])
   const openPile = useCallback((key: string) => { setPreviewFavoriteKeys(favoriteKeys); setViewerKey(key) }, [favoriteKeys])
-  function changeDisplay(value: CollectionDisplay) {
-    try { updateSettings({ collectionDisplay: value }); setDisplayError('') } catch (e) { setDisplayError(errorText(e)) }
+  async function changeDisplay(value: CollectionDisplay) {
+    try { await updateSettings({ collectionDisplay: value }); setDisplayError('') } catch (e) { setDisplayError(errorText(e)) }
   }
   function renderEntry(entry: CollectionEntry) {
     return <CollectionEntryItem key={entry.key} entry={entry} showValue={showValue} onOpen={openEntry} suspended={!!viewerKey} />

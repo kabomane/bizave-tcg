@@ -8,9 +8,11 @@ import { createDailyShop, dailyDefinition, dailyPeriod, eligibleDailyEntries, pi
 const now = Date.parse('2026-11-12T12:00:00Z')
 const sequence = (...values: number[]) => { let i = 0; return () => values[i++] ?? 0 }
 describe('offres journalières', () => {
-  it.each([['2026-03-29T12:00:00Z', 23], ['2026-10-25T12:00:00Z', 25], ['2026-11-12T23:00:00Z', 24]])('respecte les minuits de Paris et la durée du %s', (date, hours) => {
-    const period = dailyPeriod(Date.parse(date))
-    expect(period.renewAt - period.dayStart).toBe(hours * 3600_000)
+  it.each([
+    ['2026-03-08', '2026-03-09'], ['2026-03-29', '2026-03-30'], ['2026-10-25', '2026-10-26'], ['2026-11-01', '2026-11-02'],
+  ])('respecte les minuits locaux du %s', (date, nextDate) => {
+    const period = dailyPeriod(Date.parse(`${date}T12:00:00`))
+    expect(period).toEqual({ dayStart: Date.parse(`${date}T00:00:00`), renewAt: Date.parse(`${nextDate}T00:00:00`) })
     expect(dailyPeriod(period.renewAt - 1)).toEqual(period)
     expect(dailyPeriod(period.renewAt).dayStart).toBe(period.renewAt)
   })

@@ -46,7 +46,7 @@ for (const mode of [0x82, 0x83]) test(`format ${mode} : fichier, consultation et
     const { db } = await import(databasePath)
     const identity = await generateIdentity()
     await addContact(createContactCode(identity), 'Formats')
-    ;(await import(settingsPath)).updateSettings({ rememberCollections: true, sharedCollectionDisplay: { sort: 'name', direction: 'asc', groupBy: 'card', duplicates: 'hide', pileCover: 'rarest' } })
+    await (await import(settingsPath)).updateSettings({ rememberCollections: true, sharedCollectionDisplay: { sort: 'name', direction: 'asc', groupBy: 'card', duplicates: 'hide', pileCover: 'rarest' } })
     const entries = mode === 0x82
       ? Array.from({ length: 200 }, (_, i) => ({ number: i + 1, variant: 0, quantity: 1, favorite: i === 0 }))
       : Array.from({ length: collectionCardSlots * 6 }, (_, p) => ({ number: Math.floor(p / 6) + 1, variant: p % 6, quantity: 2, favorite: p === 0 }))
@@ -71,7 +71,7 @@ for (const mode of [0x82, 0x83]) test(`format ${mode} : fichier, consultation et
   const after = await page.evaluate(async senderId => {
     const path = '/src/storage/database.ts', { db } = await import(path)
     return {
-      code: JSON.parse(localStorage.getItem('bizave.collectionMemory.v1.' + senderId)!).code,
+      code: (await db.collectionMemory.get(senderId))?.code,
       state: JSON.stringify(await Promise.all(['drops', 'discoveries', 'favorites', 'outbox', 'usedTransfers', 'player'].map(name => db.table(name).toArray()))),
     }
   }, snapshot.senderId)

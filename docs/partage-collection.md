@@ -24,17 +24,17 @@ Sans l’option, fermer la collection termine l’aperçu temporaire. Les mémoi
 - Les anciens codes Base64url `CL1.` et leurs mémoires doivent être remplacés par un nouveau partage `CL2.`. Les corps binaires et signatures restent inchangés. Un ancien client JavaScript refuse les nouveaux modes : il doit actualiser le jeu. Le bandeau de mise à jour dépend de la connexion et autorise l’actualisation uniquement hors action en cours. Le mode 3 est utile pour les collections denses, selon les quantités et les écarts des manquantes ; aucun seuil de remplissage ne garantit qu’il gagne.
 - Registre `src/data/card-registry.json` en ajout seul. Toute attribution publiée reste dans `src/data/card-registry.lock.json`. Ajouter les nouvelles cartes après le dernier numéro, incrémenter la version, garder les définitions des cartes retirées dans `archivedCards`. Mettre à jour le verrou à la publication, sans renuméroter ses entrées.
 - Un lecteur accepte un registre plus récent tant qu’aucune variante possédée n’utilise un numéro inconnu.
-- Aucune écriture dans l’inventaire, les découvertes, favoris locaux, dons ou registres anti-rejeu. Aucun changement du schéma Dexie 13 ni du format des dons et sauvegardes.
+- La réception d’une collection ne modifie pas l’inventaire, les découvertes, les favoris locaux, les dons ou les registres anti-rejeu.
 - `CardViewer` utilise une branche `sharedReadOnly` dédiée, avec variantes agrégées et aucun hook d’action, service de mutation, génération d’image, `dropId` ou date d’acquisition inventée.
 - La signature authentifie l’auteur et l’intégrité, pas la possession réelle ni l’exactitude de l’horloge du propriétaire.
 
 ## Stockage et limites
 
-La préférence `rememberCollections` est désactivée par défaut et conservée dans `bizave.preferences.v1`. Une clé `bizave.collectionMemory.v1.<playerUuid>` contient uniquement `{ version: 1, code, savedAt }`. L’horodatage de réception local est distinct de la date signée.
+Le schéma Dexie 14 stocke la préférence `rememberCollections` dans `preferences` et la désactive par défaut. La table `collectionMemory` contient un enregistrement par ami avec `senderId`, `code` et `savedAt`. L’horodatage de réception local est distinct de la date signée. Les anciennes données de `localStorage` sont ignorées.
 
 Limites : code 32 768 caractères, fichier 64 Kio, 8 192 numéros, quantité 1 000 000 par variante, total 100 000 000 exemplaires. Mémoire : 50 amis et 1 Mio, avec estimation conservatrice en UTF-16 (clés et valeurs). Un refus d’écriture laisse la collection consultable et signale l’échec. Aucun autre ami n’est évincé automatiquement.
 
-La purge locale précède les opérations de remplacement/suppression du compte. IndexedDB et localStorage n’offrent pas de transaction commune : une opération ensuite annulée par IndexedDB peut avoir déjà effacé la mémoire facultative, sans altérer la collection du joueur.
+La mémoire est effacée dans la même transaction IndexedDB lors de la désactivation de l’option, du transfert ou de la suppression du compte. Les instantanés d’amis restent propres à l’appareil.
 
 ## Mesures
 

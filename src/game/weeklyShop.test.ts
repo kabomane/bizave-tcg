@@ -8,11 +8,13 @@ const now = Date.parse('2026-11-06T12:00:00Z')
 function seeded(seed: number) { return () => { seed = (Math.imul(1664525, seed) + 1013904223) >>> 0; return seed / 2 ** 32 } }
 describe('génération hebdomadaire', () => {
   it('moyenne deux tirages de fragments indépendants et arrondit à la dizaine', () => {
-    const draws = [30 / 291, 216 / 291]
-    expect(rollFragmentReward(() => draws.shift()!)).toBe(130)
+    const draws = [0, .5]
+    expect(rollFragmentReward(200, 900, () => draws.shift()!)).toBe(380)
     expect(draws).toHaveLength(0)
-    expect(rollFragmentReward(() => 0)).toBe(10)
-    expect(rollFragmentReward(() => .999)).toBe(300)
+    expect(rollFragmentReward(200, 900, () => 0)).toBe(200)
+    expect(rollFragmentReward(200, 900, () => .999)).toBe(900)
+    expect(rollFragmentReward(20, 90, () => 0)).toBe(20)
+    expect(rollFragmentReward(20, 90, () => .999)).toBe(90)
   })
   it.each([
     [.6999, .8499, 'normal', 'standard'],
@@ -57,13 +59,15 @@ describe('génération hebdomadaire', () => {
     }
     expect([...counts].sort()).toEqual([1, 2, 3, 4, 5])
   })
-  it('fixe le lundi à minuit à Paris, y compris les semaines de changement d’heure', () => {
-    expect(weeklyPeriod(now)).toEqual({ weekStart: Date.parse('2026-11-01T23:00:00Z'), rerollAt: Date.parse('2026-11-08T23:00:00Z') })
-    const spring = weeklyPeriod(Date.parse('2026-03-27T12:00:00Z'))
-    const autumn = weeklyPeriod(Date.parse('2026-10-23T12:00:00Z'))
-    expect(spring.rerollAt - spring.weekStart).toBe(167 * 3600_000)
-    expect(autumn.rerollAt - autumn.weekStart).toBe(169 * 3600_000)
-    expect(weeklyPeriod(spring.rerollAt).weekStart).toBe(spring.rerollAt)
+  it.each([
+    ['2026-03-02', '2026-03-08', '2026-03-09'],
+    ['2026-03-23', '2026-03-29', '2026-03-30'],
+    ['2026-10-19', '2026-10-25', '2026-10-26'],
+    ['2026-10-26', '2026-11-01', '2026-11-02'],
+  ])('renouvelle la semaine du %s le lundi à minuit local', (monday, sunday, nextMonday) => {
+    const weekStart = Date.parse(`${monday}T00:00:00`), rerollAt = Date.parse(`${nextMonday}T00:00:00`)
+    expect(weeklyPeriod(Date.parse(`${sunday}T23:59:59`))).toEqual({ weekStart, rerollAt })
+    expect(weeklyPeriod(rerollAt).weekStart).toBe(rerollAt)
   })
   it('refuse les stocks, prix, taux ou pools invalides dans une sauvegarde', () => {
     for (const change of [

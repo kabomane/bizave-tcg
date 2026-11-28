@@ -3,7 +3,7 @@ import { boosters } from '../data/boosters'
 import { christmasBooster, christmasCards, isChristmasEventActive } from '../data/christmas'
 import { eventBoosters, isEventBoosterActive } from '../data/events'
 import { FREE_PACK_CAPACITY, FREE_PACK_INITIAL_STOCK, FREE_PACK_RECHARGE_MS } from '../game/config'
-import { shopOffer } from '../game/boosterAvailability'
+import { canUseBoosterStock, shopOffer } from '../game/boosterAvailability'
 import { consumeFreePack, drawPack, getRecycleFragments, settleFreePackRecharge, uuid, variantKey, validateConfiguration } from '../game/engine'
 import type { BoosterDefinition, BoosterPurchaseRow, CardDefinition, CardDropRow, OpenRecord, PlayerStateRow } from '../game/types'
 import { db, DATABASE_SCHEMA_VERSION } from './database'
@@ -13,8 +13,9 @@ import { discover } from './discoveries'
 import { pruneFavorites } from '../collection/favorites'
 import { settleWeeklyShop } from './weeklyShop'
 import { settleDailyShop } from './dailyShop'
-import { priorWeeklyBoosters, WEEKLY_BOOSTER_ID } from '../game/weeklyShop'
+import { isCurrentWeeklyPeriod, priorWeeklyBoosters, WEEKLY_BOOSTER_ID } from '../game/weeklyShop'
 import { fragmentPurchaseCost } from '../settings/development'
+import { readSettings } from '../settings/storage'
 
 const purchasableBoosters: BoosterDefinition[] = [...boosters, christmasBooster, ...eventBoosters]
 
@@ -42,7 +43,7 @@ export async function initializeDatabase(database = db, now = Date.now()) {
 }
 function observedTime(player: PlayerStateRow, now: number) { return Math.max(now, player.maxObservedClockAt ?? now) }
 export async function refreshRecharge(database = db, now = Date.now()) {
-  return database.transaction('rw', [database.player, database.accountState, database.weeklyShop, database.dailyShop], async () => {
+  return database.transaction('rw', [database.player, database.accountState, database.weeklyShop, database.dailyShop, database.preferences], async () => {
     await assertAccountActive(database)
     const raw = await database.player.get('local')
     if (!raw) throw new Error('La sauvegarde locale est indisponible.')
@@ -60,13 +61,14 @@ export async function buyBooster(boosterId: string, database = db, now = Date.no
   if (!booster || !offer || offer.listed === false) throw new Error('Ce booster n’est pas disponible en boutique.')
   const price = offer.price
   if (!Number.isSafeInteger(price) || price <= 0) throw new Error('Le prix de ce booster est invalide.')
-  return database.transaction('rw', [database.player, database.boosterStock, database.accountState], async () => {
+  return database.transaction('rw', [database.player, database.boosterStock, database.accountState, database.preferences], async () => {
     await assertAccountActive(database)
-    if (boosterId === christmasBooster.id && !isChristmasEventActive()) throw new Error('Ce booster n’est pas disponible en boutique.')
-    if (eventBoosters.some(event => event.id === boosterId) && !isEventBoosterActive(boosterId)) throw new Error('Ce booster n’est pas disponible en boutique.')
+    const preferences = await readSettings(database)
+    if (boosterId === christmasBooster.id && !isChristmasEventActive(preferences)) throw new Error('Ce booster n’est pas disponible en boutique.')
+    if (eventBoosters.some(event => event.id === boosterId) && !isEventBoosterActive(boosterId, preferences)) throw new Error('Ce booster n’est pas disponible en boutique.')
     const player = await database.player.get('local')
     if (!player) throw new Error('La sauvegarde locale est indisponible.')
-    const fragmentsSpent = fragmentPurchaseCost(price)
+    const fragmentsSpent = fragmentPurchaseCost(price, preferences)
     if (player.fragments < fragmentsSpent) throw new Error('Vous n’avez pas assez de fragments.')
     const quantity = (await database.boosterStock.get(boosterId))?.quantity ?? 0
     if (!Number.isSafeInteger(quantity) || quantity < 0 || quantity === Number.MAX_SAFE_INTEGER) throw new Error('Le stock de ce booster est incohérent.')
@@ -78,20 +80,20 @@ export async function buyBooster(boosterId: string, database = db, now = Date.no
   })
 }
 export async function openBooster(boosterId: string, database = db, now = Date.now(), boosterDefinitions = purchasableBoosters) {
-  return database.transaction('rw', [database.player, database.drops, database.discoveries, database.openings, database.boosterStock, database.accountState, database.weeklyShop], async () => {
+  return database.transaction('rw', [database.player, database.drops, database.discoveries, database.openings, database.boosterStock, database.accountState, database.weeklyShop, database.preferences], async () => {
     await assertAccountActive(database)
     // A committed but unrevealed opening takes precedence: refresh never rerolls.
     const pending = await database.openings.filter(opening => !opening.revealComplete).first()
     if (pending) return pending
-    if (boosterId === christmasBooster.id && !isChristmasEventActive()) throw new Error('Ce booster est indisponible.')
-    if (eventBoosters.some(event => event.id === boosterId) && !isEventBoosterActive(boosterId)) throw new Error('Ce booster est indisponible.')
+    if (boosterId === christmasBooster.id && !isChristmasEventActive(await readSettings(database))) throw new Error('Ce booster est indisponible.')
+    if (eventBoosters.some(event => event.id === boosterId) && !isEventBoosterActive(boosterId, await readSettings(database))) throw new Error('Ce booster est indisponible.')
     const raw = await database.player.get('local')
     if (!raw) throw new Error('La sauvegarde locale est indisponible.')
     const time = observedTime(raw, now)
     const weekly = boosterId === WEEKLY_BOOSTER_ID ? await database.weeklyShop.get('current') : undefined
-    if (weekly && time >= weekly.rerollAt) throw new Error('Ce booster de la semaine a expiré.')
+    if (weekly && !isCurrentWeeklyPeriod(weekly, time)) throw new Error('Ce booster de la semaine a expiré.')
     const prior = weekly ? priorWeeklyBoosters(weekly)[0] : undefined
-    const booster = prior?.definition ?? weekly?.booster.definition ?? boosterDefinitions.find(b => b.id === boosterId && b.enabled && !b.dailyOnly)
+    const booster = prior?.definition ?? weekly?.booster.definition ?? boosterDefinitions.find(b => b.id === boosterId && b.enabled && canUseBoosterStock(b))
     if (!booster) throw new Error('Ce booster est indisponible.')
     let player = { ...settleFreePackRecharge(raw, time), maxObservedClockAt: time }
     let payment: OpenRecord['payment'] = 'shop'
@@ -109,7 +111,7 @@ export async function openBooster(boosterId: string, database = db, now = Date.n
       }
       await database.weeklyShop.put(weekly)
     }
-    else if (booster.access.type === 'free' && player.freePackStock > 0) {
+    else if (booster.access.type === 'free' && !booster.dailyOnly && player.freePackStock > 0) {
       player = consumeFreePack(player, time)
       payment = 'free'
     }

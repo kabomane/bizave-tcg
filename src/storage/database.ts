@@ -4,10 +4,12 @@ import type { UsedGiftCodeRow } from '../gifts/types'
 import type { FavoriteRow } from '../game/types'
 import type { WeeklyShopRow } from '../game/weeklyShop'
 import type { DailyShopRow } from '../game/dailyShop'
+import type { CollectionMemory } from '../collection/collectionMemory'
+import type { Preferences } from '../settings/preferences'
 import type { RecycledCardRow } from '../game/types'
 import type { BoosterPurchaseRow, BoosterStockRow, CardDefinition, CardDiscoveryRow, CardDropRow, FriendContactRow, LocalIdentityRow, OpenRecord, OutgoingTransferRow, PlayerStateRow, RecyclingRecord, UsedTransferRow } from '../game/types'
 
-export const DATABASE_SCHEMA_VERSION = 13
+export const DATABASE_SCHEMA_VERSION = 14
 const DATABASE_NAME = 'bizave-tcg'
 export type DatabaseVersionRow = { id: 'local'; schemaVersion: number; ready: boolean }
 export class BizaveDatabase extends Dexie {
@@ -25,6 +27,8 @@ export class BizaveDatabase extends Dexie {
   boosterPurchases!: Table<BoosterPurchaseRow, string>
   weeklyShop!: Table<WeeklyShopRow, string>
   dailyShop!: Table<DailyShopRow, string>
+  preferences!: Table<{ id: 'local'; values: Preferences }, string>
+  collectionMemory!: Table<CollectionMemory, string>
   accountState!: Table<AccountStateRow, string>
   usedSaveTransfers!: Table<UsedSaveTransferRow, string>
   installation!: Table<InstallationRow, string>
@@ -98,6 +102,10 @@ export class BizaveDatabase extends Dexie {
       // Preserve beta markers: AccountGate must still offer the release reset.
       await tx.table('player').toCollection().modify(row => { if (row.schemaVersion >= 12) row.schemaVersion = 13 })
       await tx.table('version').toCollection().modify(row => { if (row.schemaVersion >= 12) row.schemaVersion = 13 })
+    })
+    this.version(14).stores({ preferences: '&id', collectionMemory: '&senderId' }).upgrade(async tx => {
+      await tx.table('player').toCollection().modify(row => { if (row.schemaVersion >= 12) row.schemaVersion = 14 })
+      await tx.table('version').toCollection().modify(row => { if (row.schemaVersion >= 12) row.schemaVersion = 14 })
     })
     this.versionInfo = this.table('version')
   }

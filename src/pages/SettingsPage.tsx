@@ -15,7 +15,6 @@ import type { PreparedSave } from '../storage/saveTransfer'
 import { GiftCodeForm } from '../components/GiftCodeForm'
 import { SettingsGroup } from '../components/SettingsGroup'
 import { PileCoverSelect } from '../components/PileCoverSelect'
-import { hasCollectionMemory, purgeCollectionMemory } from '../collection/collectionMemory'
 import { acknowledgeUpdate, resetUpdateNotice, UPDATED_KEY } from '../settings/updateNotice'
 
 export function SettingsPage() {
@@ -35,8 +34,14 @@ export function SettingsPage() {
     setBusy(true); setDialogError('')
     try { await action() } catch (e) { setDialogError(errorText(e)) } finally { setBusy(false) }
   }
-  function change(patch: Partial<Preferences>) {
-    try { updateSettings(patch); setError('') } catch (e) { setError(errorText(e)) }
+  async function change(patch: Partial<Preferences>) {
+    try { await updateSettings(patch); setError('') } catch (e) { setError(errorText(e)) }
+  }
+  async function toggleCollectionMemory() {
+    try {
+      if (settings.rememberCollections && await db.collectionMemory.count()) setConfirmForget(true)
+      else await change({ rememberCollections: !settings.rememberCollections })
+    } catch (e) { setError(errorText(e)) }
   }
   return <section className="settings-page" aria-label="Options">
     <SettingsGroup id="appearance" title="Apparence" description={settings.theme === 'system' ? 'Thème du système' : settings.theme === 'dark' ? 'Thème sombre' : 'Thème clair'} icon={<Palette size={20} />}>
@@ -46,7 +51,7 @@ export function SettingsPage() {
       <div className="settings-preference-block"><div className="settings-preference-row"><span className="settings-preference-label">Main dominante</span><div className="settings-segmented" role="group" aria-label="Main dominante">{([{ id: 'right', label: 'Droitier' }, { id: 'left', label: 'Gaucher' }] as const).map(({ id, label }) => <button type="button" key={id} aria-pressed={settings.handedness === id} onClick={() => change({ handedness: id })}>{label}</button>)}</div></div><p className="settings-note">La croix de fermeture se place à droite en mode droitier, à gauche en mode gaucher.</p></div>
     </SettingsGroup>
     <SettingsGroup id="collection" title="Collection" description="Piles, aperçu et partage" icon={<Layers3 size={20} />}>
-      <div className="settings-dev"><div><h3>Collection en mémoire</h3><p className="settings-note" id="collection-memory-help">Conserver sur cet appareil les collections signées de vos amis pour les consulter plus tard.</p></div><button type="button" className="setting-switch" role="switch" aria-checked={settings.rememberCollections} aria-label="Collection en mémoire" aria-describedby="collection-memory-help" onClick={() => { try { if (settings.rememberCollections && hasCollectionMemory()) setConfirmForget(true); else change({ rememberCollections: !settings.rememberCollections }) } catch (e) { setError(errorText(e)) } }}><span /></button></div>
+      <div className="settings-dev"><div><h3>Collection en mémoire</h3><p className="settings-note" id="collection-memory-help">Conserver sur cet appareil les collections signées de vos amis pour les consulter plus tard.</p></div><button type="button" className="setting-switch" role="switch" aria-checked={settings.rememberCollections} aria-label="Collection en mémoire" aria-describedby="collection-memory-help" onClick={() => void toggleCollectionMemory()}><span /></button></div>
       <div className="settings-preference-block"><div className="settings-preference-row"><label className="settings-preference-label" htmlFor="pile-cover">Carte sur les piles</label><PileCoverSelect value={settings.collectionDisplay.pileCover} onChange={pileCover => change({ collectionDisplay: { ...settings.collectionDisplay, pileCover } })} /></div></div>
       <div className="settings-preference-block"><div className="settings-preference-row"><span className="settings-preference-label">Barre d’actions</span><div className="settings-segmented" role="group" aria-label="Barre d’actions">{([{ id: 'four', label: '4 actions' }, { id: 'two', label: '2 actions' }] as const).map(({ id, label }) => <button type="button" key={id} aria-pressed={settings.actionBar === id} onClick={() => change({ actionBar: id })}>{label}</button>)}</div></div><p className="settings-note">2 actions : Favori et Partager passent en haut de l’aperçu.</p></div>
       <div className="settings-preference-block"><div className="settings-preference-row"><span className="settings-preference-label">Image de partage</span><div className="settings-segmented" role="group" aria-label="Image de partage">{([{ id: 'story', label: 'Story' }, { id: 'card', label: 'Carte' }] as const).map(({ id, label }) => <button type="button" key={id} aria-pressed={settings.shareFormat === id} onClick={() => change({ shareFormat: id })}>{label}</button>)}</div></div><p className="settings-note">Story : format vertical pour les réseaux. Carte : la carte seule, fond transparent.</p></div>
@@ -83,7 +88,7 @@ export function SettingsPage() {
         setPrepared(save); setConfirmation(''); setDialog('import')
       })
     }} />
-    {confirmForget && <Modal title="Désactiver et effacer les collections mémorisées ?" onClose={() => setConfirmForget(false)}><p>Les collections de vos amis seront effacées de cet appareil. Vous pourrez recevoir de nouveaux instantanés plus tard.</p><div className="save-dialog-actions collection-memory-delete-actions"><button type="button" className="secondary-button" onClick={() => setConfirmForget(false)}>Annuler</button><button type="button" className="primary-button danger-button" onClick={() => { try { purgeCollectionMemory(); updateSettings({ rememberCollections: false }); setConfirmForget(false); setError('') } catch (e) { setError(errorText(e)); setConfirmForget(false) } }}>Désactiver et effacer</button></div></Modal>}
+    {confirmForget && <Modal title="Désactiver et effacer les collections mémorisées ?" onClose={() => setConfirmForget(false)}><p>Les collections de vos amis seront effacées de cet appareil. Vous pourrez recevoir de nouveaux instantanés plus tard.</p><div className="save-dialog-actions collection-memory-delete-actions"><button type="button" className="secondary-button" onClick={() => setConfirmForget(false)}>Annuler</button><button type="button" className="primary-button danger-button" onClick={async () => { await change({ rememberCollections: false }); setConfirmForget(false) }}>Désactiver et effacer</button></div></Modal>}
     {dialog && <Modal title={dialog === 'delete' ? 'Supprimer le compte' : dialog === 'export' ? 'Exporter la sauvegarde' : dialog === 'import' ? 'Importer la sauvegarde' : 'Transfert de sauvegarde'} onClose={() => { if (!busy) setDialog(null) }}>
       {dialog === 'transfer' && <><p>Votre ID joueur, vos amis et vos échanges suivent votre partie.</p><div className="settings-account-id"><span>ID de cet appareil</span><strong data-testid="installation-id">{installation?.installationId}</strong></div><p className="settings-note">Sur l’appareil destinataire, ouvrez ce même menu et relevez l’ID. Saisissez-le ensuite lors de l’export pour exporter le fichier .btcg.</p><div className="save-dialog-actions save-transfer-actions"><button className="secondary-button" disabled={busy} onClick={() => openDialog('export')}><Download size={16} /> Exporter</button><button className="secondary-button" disabled={busy} onClick={() => fileInput.current?.click()}><FileUp size={16} />{busy ? 'Vérification…' : 'Importer'}</button></div></>}
       {dialog === 'export' && <form onSubmit={event => { event.preventDefault(); if (confirmation.toUpperCase() === 'TRANSFERER') void execute(() => exportSave(recipient.trim(), settings)) }}>

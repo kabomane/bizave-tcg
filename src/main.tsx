@@ -1,4 +1,4 @@
-import './settings/useSettings'
+import { initializeSettings } from './settings/useSettings'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
@@ -27,6 +27,7 @@ async function enterRelease() {
   if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) throw new Error('Le cache n’a pas pu être actualisé. Réessayez.')
   if ('caches' in globalThis) await Promise.all((await caches.keys()).map(name => caches.delete(name)))
   await deleteAccount(db, { onlyBeta: true })
+  await initializeSettings()
   try { acknowledgeUpdate() } catch { /* The save remains usable without localStorage. */ }
   history.replaceState(null, '', '/')
   renderGame(false)
@@ -40,6 +41,7 @@ async function boot() {
   const existingPlayer = !!await db.player.get('local') || !!await db.accountState.get('local')
   const updateRequired = needsUpdateNotice(existingPlayer)
   await initializeDatabase()
+  await initializeSettings()
   renderGame(updateRequired)
 }
 

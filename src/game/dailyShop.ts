@@ -4,8 +4,9 @@ import { eventBoosters, isEventBoosterActive } from '../data/events'
 import { DEFAULT_ART_VARIANT_RATES, DEFAULT_FINISH_RATES, DEFAULT_RARITY_RATES } from './config'
 import { resolveBoosterPool, secureRandom, weightedPick } from './engine'
 import { shopOffer } from './boosterAvailability'
-import { parisMidnight, parisParts, redistributeRates, showcasePrice, type WeeklyOffer } from './weeklyShop'
+import { localMidnight, redistributeRates, showcasePrice, type WeeklyOffer } from './weeklyShop'
 import type { BoosterDefinition, CardDefinition, Rarity } from './types'
+import type { Preferences } from '../settings/preferences'
 
 type Rng = () => number
 export type DailyCategory = 'classic' | 'special' | 'event'
@@ -36,8 +37,8 @@ export function dailyDefinition(id: string): BoosterDefinition | undefined {
   return [...boosters, christmasBooster, ...eventBoosters].find(b => b.id === id)
 }
 export function dailyPeriod(now: number) {
-  const p = parisParts(now), date = Date.UTC(p.year, p.month - 1, p.day)
-  return { dayStart: parisMidnight(date), renewAt: parisMidnight(date + 86400_000) }
+  const date = new Date(now)
+  return { dayStart: localMidnight(date, 0), renewAt: localMidnight(date, 1) }
 }
 export function pickWeighted<T extends string>(items: readonly { id: T; weight: number }[], rng: Rng = secureRandom): T {
   if (!items.length || new Set(items.map(i => i.id)).size !== items.length || items.some(i => !Number.isFinite(i.weight) || i.weight <= 0)) throw new Error('Configuration pondérée invalide.')
@@ -79,15 +80,18 @@ export function rollDailyCards(catalogue: CardDefinition[], rng: Rng = secureRan
   }
   return offers
 }
-export function createDailyShop(catalogue: CardDefinition[], now: number, rng: Rng = secureRandom): DailyShopRow {
-  return { id: 'current', ...dailyPeriod(now), bundle: rollDailyBundle(eligibleDailyEntries(catalogue), DAILY_EVENT_CATEGORY_WEIGHT, rng), cards: rollDailyCards(catalogue, rng) }
+export function createDailyShop(catalogue: CardDefinition[], now: number, rng: Rng = secureRandom, preferences?: Preferences): DailyShopRow {
+  const eventActive = isEventBoosterActive('hunger-games-2026', preferences)
+  return { id: 'current', ...dailyPeriod(now), bundle: rollDailyBundle(eligibleDailyEntries(catalogue, eventActive), DAILY_EVENT_CATEGORY_WEIGHT, rng), cards: rollDailyCards(catalogue, rng) }
 }
-export function validDailyShop(value: unknown, catalogue: CardDefinition[]): value is DailyShopRow {
+export function validDailyShop(value: unknown, catalogue: CardDefinition[], { allowForeignPeriod = false } = {}): value is DailyShopRow {
   try {
     if (!value || typeof value !== 'object') return false
     const row = value as DailyShopRow, b = row.bundle
     const integer = (n: number) => Number.isSafeInteger(n) && n >= 0
-    if (row.id !== 'current' || !integer(row.dayStart) || dailyPeriod(row.dayStart).dayStart !== row.dayStart || dailyPeriod(row.dayStart).renewAt !== row.renewAt) return false
+    if (row.id !== 'current' || !integer(row.dayStart) || !integer(row.renewAt) || row.renewAt <= row.dayStart) return false
+    const { dayStart, renewAt } = dailyPeriod(row.dayStart)
+    if (!allowForeignPeriod && (row.dayStart !== dayStart || row.renewAt !== renewAt)) return false
     if (row.rerollCount !== undefined && (!integer(row.rerollCount) || row.rerollCount < 1)) return false
     if (row.priorBundles !== undefined && (!Array.isArray(row.priorBundles) || row.priorBundles.length > (row.rerollCount ?? 0) || row.priorBundles.some(b => !DAILY_SELECTION.some(e => e.id === b.boosterId) || !integer(b.owned) || b.owned < 1 || b.owned > 10))) return false
     const entry = DAILY_SELECTION.find(e => e.id === b.boosterId && e.category === b.category)

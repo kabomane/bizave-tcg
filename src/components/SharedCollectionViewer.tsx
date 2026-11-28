@@ -35,8 +35,8 @@ export function SharedCollectionViewer({ snapshot, name, onClose, notice }: { sn
   const { sharedCollectionDisplay: display } = useSettings()
   const [opened, setOpened] = useState<string | null>(null)
   const [displayAnchor, setDisplayAnchor] = useState<DOMRect | null>(null), [displayError, setDisplayError] = useState('')
-  function changeDisplay(value: CollectionDisplay) {
-    try { updateSettings({ sharedCollectionDisplay: value }); setDisplayError('') } catch (error) { setDisplayError(errorText(error)) }
+  async function changeDisplay(value: CollectionDisplay) {
+    try { await updateSettings({ sharedCollectionDisplay: value }); setDisplayError('') } catch (error) { setDisplayError(errorText(error)) }
   }
   const filtered = useMemo(() => snapshot.variants.filter(variant => (comparison === 0 || ownedKeys.has(variantKey(variant)) === (comparison === 1)) && (!favoritesOnly || variant.favorite) && matchesCardFilters(variant, filters) && matchesCardSearch(cardById.get(variant.cardId)!, search)), [snapshot.variants, comparison, ownedKeys, favoritesOnly, filters, search])
   const items = useMemo(() => sharedCollectionView(filtered, display), [filtered, display]), current = items.find(item => item.key === opened)

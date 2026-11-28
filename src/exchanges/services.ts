@@ -138,9 +138,9 @@ export async function renameFriend(playerUuid: string, label: string, database =
   })
 }
 export async function removeFriend(playerUuid: string, database = db) {
-  forgetCollection(playerUuid)
-  await database.transaction('rw', [database.friends, database.accountState], async () => {
+  await database.transaction('rw', [database.friends, database.collectionMemory, database.accountState], async () => {
     await assertAccountActive(database)
+    await forgetCollection(playerUuid, database)
     await database.friends.delete(playerUuid)
   })
 }

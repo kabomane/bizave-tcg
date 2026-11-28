@@ -1,5 +1,4 @@
 import { compactRecycledData } from './recycledCards'
-import { purgeCollectionMemory } from '../collection/collectionMemory'
 import Dexie from 'dexie'
 import { db, DATABASE_SCHEMA_VERSION, type BizaveDatabase } from './database'
 import { isBetaSave } from './betaSave'
@@ -9,11 +8,12 @@ import { base64url, unbase64url, PLAYER_UUID_PATTERN, generateIdentity, portable
 import type { PortableIdentity } from '../exchanges/crypto'
 import { ensureInstallation } from './installation'
 import { uuid, variantKey, settleFreePackRecharge } from '../game/engine'
+import { canUseBoosterStock } from '../game/boosterAvailability'
 import { cards, archivedCards } from '../data/cards'
 import { boosters } from '../data/boosters'
 import { christmasBooster, christmasCardById } from '../data/christmas'
 import { FREE_PACK_CAPACITY, FREE_PACK_INITIAL_STOCK, FREE_PACK_RECHARGE_MS } from '../game/config'
-import { DEFAULT_PREFERENCES, parsePreferences } from '../settings/preferences'
+import { parsePreferences } from '../settings/preferences'
 import type { Preferences } from '../settings/preferences'
 import type { RecycledCardRow, FavoriteRow, BoosterPurchaseRow, BoosterStockRow, CardDefinition, CardDiscoveryRow, CardDropRow, FriendContactRow, OpenRecord, OutgoingTransferRow, PlayerStateRow, RecyclingRecord, UsedTransferRow } from '../game/types'
 import type { UsedSaveTransferRow } from './accountTypes'
@@ -40,7 +40,7 @@ type Snapshot = {
   favorites?: FavoriteRow[]
   usedGiftCodes?: UsedGiftCodeRow[] // Schema 5 files predate gift codes.
 }
-export type SavePayload = { version: 2; schemaVersion: 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | typeof DATABASE_SCHEMA_VERSION; transferId: string; sourceId: string; sourceInstallationId: string; recipientId: string; issuedAt: number; identity: PortableIdentity; preferences: Preferences; tables: Snapshot }
+export type SavePayload = { version: 2; schemaVersion: 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | typeof DATABASE_SCHEMA_VERSION; transferId: string; sourceId: string; sourceInstallationId: string; recipientId: string; issuedAt: number; identity: PortableIdentity; preferences: Preferences; tables: Snapshot }
 export type PreparedSave = { contents: string; payload: SavePayload }
 export const canonicalSavePayload = (serialized: string) => encoder.encode('BizaveTCG/SaveTransfer/v2\n' + serialized)
 function requireCrypto() {
@@ -54,7 +54,7 @@ const id = (value: unknown): value is string => typeof value === 'string' && /^[
 const playerId = (value: unknown): value is string => typeof value === 'string' && PLAYER_UUID_PATTERN.test(value)
 const transferId = (value: unknown): value is string => typeof value === 'string' && uuidPattern.test(value)
 function assert(condition: unknown): asserts condition { if (!condition) throw new Error('Le contenu de cette sauvegarde est invalide ou incompatible.') }
-function validatePayload(value: unknown): asserts value is SavePayload {
+function validatePayload(value: unknown, { allowForeignPeriod = false } = {}): asserts value is SavePayload {
   assert(record(value) && value.version === 2 && integer(value.schemaVersion) && value.schemaVersion >= 5 && value.schemaVersion <= DATABASE_SCHEMA_VERSION && transferId(value.transferId) && playerId(value.sourceId) && playerId(value.sourceInstallationId) && playerId(value.recipientId) && value.sourceInstallationId !== value.recipientId && integer(value.issuedAt) && record(value.identity) && value.identity.playerUuid === value.sourceId && record(value.tables) && record(value.preferences))
   assert(Object.keys(value).sort().join(',') === 'identity,issuedAt,preferences,recipientId,schemaVersion,sourceId,sourceInstallationId,tables,transferId,version')
   const tables = value.tables
@@ -73,6 +73,7 @@ function validatePayload(value: unknown): asserts value is SavePayload {
   assert(player.id === 'local' && integer(player.fragments) && integer(player.maxObservedClockAt) && player.schemaVersion === value.schemaVersion && integer(player.freePackStock) && player.freePackStock <= FREE_PACK_CAPACITY && (player.nextFreePackAt === null || integer(player.nextFreePackAt)))
   const credits = player.weeklyBonusCredits
   assert(credits === undefined || (record(credits) && Object.entries(credits).every(([kind, count]) => (kind === 'reroll' || kind === 'fragments') && integer(count) && count < Number.MAX_SAFE_INTEGER)))
+  assert(player.dailyBonusClaimedAt === undefined || (integer(player.dailyBonusClaimedAt) && player.dailyBonusClaimedAt <= player.maxObservedClockAt))
   settleFreePackRecharge(player, player.maxObservedClockAt)
   assert(s.definitions.length > 0 && s.definitions.every(c => id(c.id) && text(c.title) && text(c.description) && id(c.collectionId) && ['common', 'uncommon', 'rare', 'epic', 'legendary'].includes(c.rarity) && record(c.artwork) && Object.values(c.artwork).length === 2 && ['standard', 'fullArt'].every(k => typeof c.artwork[k as 'standard'] === 'string' && /^\/assets\/cards\/[a-z0-9/-]+\/[a-zA-Z0-9.-]+$/.test(c.artwork[k as 'standard'])) && (c.weight === undefined || (Number.isFinite(c.weight) && c.weight > 0)) && (c.artworkPosition === undefined || (record(c.artworkPosition) && Object.values(c.artworkPosition).every(text)))))
   const definitions = new Map(s.definitions.map(c => [c.id, c]))
@@ -85,8 +86,8 @@ function validatePayload(value: unknown): asserts value is SavePayload {
     const definition = definitions.get(current.id)
     assert(!definition || (definition.rarity === current.rarity && definition.promoNumber === current.promoNumber && definition.eventId === current.eventId))
   }
-  assert((s.weeklyShop ?? []).length <= 1 && (s.weeklyShop ?? []).every(row => validWeeklyShop(row, [...definitions.values()])))
-  assert((s.dailyShop ?? []).length <= 1 && (s.dailyShop ?? []).every(row => validDailyShop(row, cards)))
+  assert((s.weeklyShop ?? []).length <= 1 && (s.weeklyShop ?? []).every(row => validWeeklyShop(row, [...definitions.values()], { allowForeignPeriod })))
+  assert((s.dailyShop ?? []).length <= 1 && (s.dailyShop ?? []).every(row => validDailyShop(row, cards, { allowForeignPeriod })))
   const card = (c: { cardId: string; finish: string; artVariant: string }, christmas = false) => text(c.cardId) && (christmas ? christmasCardById.has(c.cardId) : definitions.has(c.cardId)) && ['normal', 'glossy', 'alternative'].includes(c.finish) && ['standard', 'fullArt'].includes(c.artVariant)
   assert(s.drops.every(c => card(c) && transferId(c.dropId) && ['owned', 'outgoing', 'recycled'].includes(c.status) && integer(c.acquiredAt) && integer(c.updatedAt)))
   assert(s.drops.every(c => c.circulation === undefined || c.circulation === 'local' || c.circulation === 'exchanged'))
@@ -115,7 +116,7 @@ function validatePayload(value: unknown): asserts value is SavePayload {
     (o.kind === 'fragments' && integer(o.amount) && o.amount >= 1 && o.amount <= 1_000_000 && !('dropId' in o) && (isShareCode(o.code, SHARE_CODE_PREFIX.fragments, MAX_EXCHANGE_CODE_LENGTH) || /^TF1\.[A-Za-z0-9_-]+$/.test(o.code)))
   )))
   assert([...s.usedTransfers, ...s.usedSaveTransfers].every(r => transferId(r.transferId) && integer(r.receivedAt)))
-  assert(s.boosterStock.every(r => id(r.boosterId) && !boosters.some(b => b.id === r.boosterId && b.dailyOnly) && integer(r.quantity) && integer(r.updatedAt)))
+  assert(s.boosterStock.every(r => id(r.boosterId) && !boosters.some(b => b.id === r.boosterId && !canUseBoosterStock(b)) && integer(r.quantity) && integer(r.updatedAt)))
   assert(s.boosterPurchases.every(r => transferId(r.id) && id(r.boosterId) && text(r.boosterTitle) && integer(r.unitPrice) && r.unitPrice > 0 && integer(r.fragmentsSpent) && integer(r.createdAt)))
   assert((s.usedGiftCodes ?? []).every(r => typeof r.codeHash === 'string' && GIFT_CODE_HASH_PATTERN.test(r.codeHash) && integer(r.redeemedAt)))
 }
@@ -131,7 +132,8 @@ export async function parseSaveFile(contents: string): Promise<PreparedSave> {
   if (!await subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key, unbase64url(envelope.signature), canonicalSavePayload(envelope.payload))) throw new Error('La signature de la sauvegarde est invalide.')
   let payload: unknown
   try { payload = JSON.parse(envelope.payload) } catch { throw new Error('Le contenu de cette sauvegarde est illisible.') }
-  validatePayload(payload)
+  // The destination checks local deadlines when it settles the imported shops.
+  validatePayload(payload, { allowForeignPeriod: true })
   const identity = await importPortableIdentity(payload.identity)
   assert(await signingFingerprint(identity.signingPublicJwk) === await signingFingerprint(jwk))
   for (const friend of payload.tables.friends) {
@@ -171,7 +173,6 @@ export async function exportSave(recipientId: string, preferences: Preferences, 
     if (encoder.encode(contents).byteLength > MAX_SAVE_FILE_BYTES) throw new Error('Cette sauvegarde dépasse la limite de 25 Mo. La partie est conservée.')
     // Verify that the generated file can be read before deleting the only playable copy.
     await Dexie.waitFor(parseSaveFile(contents))
-    purgeCollectionMemory()
     // Persist the downloadable file and erase all playable data atomically.
     for (const table of database.tables) await table.clear()
     await database.accountState.put({ id: 'local', status: 'exported', transferId: payload.transferId, recipientId, file: contents })
@@ -189,7 +190,8 @@ export async function importSave(contents: string, database = db) {
     await assertAccountActive(database)
     if ((await database.installation.get('local'))?.installationId !== installation.installationId || installation.installationId !== payload.recipientId) throw new Error('Cette sauvegarde est destinée à un autre appareil.')
     if (await database.usedSaveTransfers.get(payload.transferId)) throw new Error('Cette sauvegarde a déjà été importée.')
-    purgeCollectionMemory()
+    await database.collectionMemory.clear()
+    await database.preferences.put({ id: 'local', values: parsePreferences(JSON.stringify(payload.preferences)) })
     const previousRecycled = await database.recycledCards.toArray()
     const previousSaves = await database.usedSaveTransfers.toArray(), previousCards = await database.usedTransfers.toArray(), previousGifts = await database.usedGiftCodes.toArray()
     for (const name of SAVE_TABLES) {
@@ -214,7 +216,7 @@ export async function importSave(contents: string, database = db) {
     await database.versionInfo.put({ id: 'local', schemaVersion: DATABASE_SCHEMA_VERSION, ready: true })
     await database.usedSaveTransfers.add({ transferId: payload.transferId, receivedAt: Date.now() })
     await database.identity.put(identity)
-    await database.accountState.put({ id: 'local', status: 'active', preferences: parsePreferences(JSON.stringify(payload.preferences)) })
+    await database.accountState.put({ id: 'local', status: 'active' })
   })
 }
 
@@ -228,14 +230,13 @@ export async function deleteAccount(database: BizaveDatabase = db, { onlyBeta = 
   const now = Date.now()
   await database.transaction('rw', database.tables, async () => {
     if (onlyBeta && !isBetaSave(await database.player.get('local'), await database.accountState.get('local'), await database.versionInfo.get('local'))) return
-    purgeCollectionMemory()
     for (const table of database.tables) await table.clear()
     await database.identity.add(identity)
     await database.installation.add({ id: 'local', installationId, createdAt: now })
     await database.player.add({ id: 'local', schemaVersion: DATABASE_SCHEMA_VERSION, fragments: 0, freePackStock: FREE_PACK_INITIAL_STOCK, nextFreePackAt: FREE_PACK_INITIAL_STOCK < FREE_PACK_CAPACITY ? now + FREE_PACK_RECHARGE_MS : null, maxObservedClockAt: now })
     await database.versionInfo.put({ id: 'local', schemaVersion: DATABASE_SCHEMA_VERSION, ready: true })
     await database.definitions.bulkPut([...cards, ...archivedCards])
-    await database.accountState.put({ id: 'local', status: 'active', preferences: { ...DEFAULT_PREFERENCES } })
+    await database.accountState.put({ id: 'local', status: 'active' })
   })
 }
 
