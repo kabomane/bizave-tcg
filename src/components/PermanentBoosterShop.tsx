@@ -14,20 +14,21 @@ import { errorText } from './format'
 
 export function PermanentBoosterShop() {
   const { player } = useGame(), settings = useSettings()
-  const [purchased, setPurchased] = useState<{ id: string } | null>(null), [busy, setBusy] = useState<string | null>(null), [error, setError] = useState('')
-  const lock = useRef(false)
+  const [purchased, setPurchased] = useState<{ id: string; receipt: number } | null>(null), [busy, setBusy] = useState<string | null>(null), [error, setError] = useState('')
+  const lock = useRef(false), receiptSequence = useRef(0)
   useEffect(() => { if (purchased) { const timer = setTimeout(() => setPurchased(null), 1600); return () => clearTimeout(timer) } }, [purchased])
   async function buy(id: string) {
     if (lock.current) return
     lock.current = true; setBusy(id); setError('')
-    try { await buyBooster(id); setPurchased({ id }) } catch (e) { setError(errorText(e)) } finally { lock.current = false; setBusy(null) }
+    try { await buyBooster(id); setPurchased({ id, receipt: ++receiptSequence.current }) } catch (e) { setError(errorText(e)) } finally { lock.current = false; setBusy(null) }
   }
   const groups = [{ title: 'Boosters permanents', note: '', offers: shopBoosters(boosters) }, ...(isChristmasEventActive(settings) ? [{ title: 'Événement de Noël', note: '', offers: [christmasBooster] }] : []), ...activeEventBoosters(settings).map(booster => ({ title: `Événement ${booster.title}`, note: booster.id === 'hunger-games-2026' ? 'Jusqu’au 30 novembre à 00h' : '', offers: [booster] }))]
   return <div className="permanent-shop">{groups.map(group => <section key={group.title} aria-label={group.title}>
     {group.title !== 'Boosters permanents' && <div className="section-line"><h3>{group.title}{group.note && <> · <span>{group.note}</span></>}</h3></div>}
     <div className="permanent-grid">{group.offers.map(booster => {
       const price = shopOffer(booster)!.price
-      return <article className="permanent-tile" key={booster.id} aria-label={booster.title}><div className="shop-pack"><BoosterPack booster={booster} flat /></div><ShopBuyButton price={price} disabled={busy !== null || player.fragments < fragmentPurchaseCost(price, settings)} busy={busy === booster.id} purchased={purchased?.id === booster.id} accessibleLabel={purchased?.id === booster.id ? `${booster.title} ajouté` : `Acheter ${booster.title} pour ${price} fragments`} onClick={() => void buy(booster.id)} /></article>
+      const receipt = purchased?.id === booster.id ? purchased.receipt : undefined
+      return <article className="permanent-tile" key={booster.id} aria-label={booster.title}><div className="shop-pack"><BoosterPack booster={booster} flat /></div><ShopBuyButton price={price} disabled={busy !== null || player.fragments < fragmentPurchaseCost(price, settings)} busy={busy === booster.id} purchaseReceipt={receipt} accessibleLabel={receipt === undefined ? `Acheter ${booster.title} pour ${price} fragments` : `${booster.title} ajouté`} onClick={() => void buy(booster.id)} /></article>
     })}</div>
-  </section>)}<span className="visually-hidden" role="status">{purchased ? 'Booster ajouté à votre réserve.' : ''}</span><ErrorNotice error={error} /></div>
+  </section>)}<span className="visually-hidden" role="status">{purchased && <span key={purchased.receipt}>Booster ajouté à votre réserve.</span>}</span><ErrorNotice error={error} /></div>
 }

@@ -8,12 +8,14 @@ import { db } from '../storage/database'
 import { assertAccountActive } from '../storage/accountGuard'
 import { discover } from '../storage/discoveries'
 import { giftCodeByHash } from './catalogue'
+import { giftExpiryTimestamp } from './expiry'
 import { hashGiftCode } from './format'
 import type { GiftCodeDefinition } from './types'
 
 function assertGiftActive(gift: GiftCodeDefinition, now: number) {
-  if (!Number.isSafeInteger(gift.issuedAt) || !Number.isSafeInteger(gift.expiresAt) || gift.issuedAt < 0 || gift.expiresAt <= gift.issuedAt) throw new Error('Ce code cadeau est invalide.')
-  if (now >= gift.expiresAt) throw new Error('Ce code cadeau a expiré.')
+  const expiresAt = giftExpiryTimestamp(gift.expiresAt)
+  if (!Number.isSafeInteger(gift.issuedAt) || !Number.isSafeInteger(expiresAt) || gift.issuedAt < 0 || (typeof gift.expiresAt === 'number' && expiresAt <= gift.issuedAt)) throw new Error('Ce code cadeau est invalide.')
+  if (now >= expiresAt) throw new Error('Ce code cadeau a expiré.')
   if (now < gift.issuedAt) throw new Error('Ce code cadeau n’est pas encore valide. Vérifiez l’heure de votre appareil.')
 }
 

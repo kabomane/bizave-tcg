@@ -36,8 +36,9 @@ describe('codes cadeaux hors ligne', () => {
   it('offre un Hunger Games ouvrable, une seule fois, et refuse le code à son expiration', async () => {
     const code = 'KKKK-KKKK-KKKK-KKKK'
     const hash = await hashGiftCode(code), previous = giftCodeByHash.get(hash)!
-    const expiresAt = Date.parse('2026-11-30T00:00:00+01:00')
-    giftCodeByHash.set(hash, { ...previous, expiresAt })
+    const localDeadline = '2026-11-30T00:00:00'
+    const expiresAt = new Date(2026, 10, 30).getTime()
+    giftCodeByHash.set(hash, { ...previous, expiresAt: localDeadline })
     try {
       await expect(redeemGiftCode(code, db, expiresAt)).rejects.toThrow(/expiré/)
       expect(await db.boosterStock.count()).toBe(0)

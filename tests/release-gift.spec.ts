@@ -10,7 +10,7 @@ test('le cadeau annoncé offre un legenda completa une seule fois et ouvre cinq 
   const hash = await hashGiftCode(code!)
   const gift = gifts.find(item => item.codeHash === hash)!
   expect(gift.reward).toEqual({ type: 'booster', boosterId: 'legenda-completa', quantity: 1 })
-  expect(gift.expiresAt - gift.issuedAt).toBe(24 * 60 * 60 * 1000)
+  expect(gift.expiresAt).toBe(gift.issuedAt + 24 * 60 * 60 * 1000)
   await page.clock.install({ time: gift.issuedAt + 1 })
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/parametres')
@@ -29,6 +29,30 @@ test('le cadeau annoncé offre un legenda completa une seule fois et ouvre cinq 
   for (let i = 0; i < 4; i++) await page.getByRole('button', { name: /Carte suivante$/ }).click()
   await page.getByRole('button', { name: /Voir les cartes obtenues$/ }).click()
   await expect(page.locator('.recap-grid .card[data-rarity="legendary"]')).toHaveCount(5)
+})
+
+test('une échéance de code à minuit suit le fuseau du joueur', async ({ browser, baseURL }) => {
+  for (const [timezoneId, usableAt, cutoff] of [
+    ['Europe/Paris', '2026-11-29T22:59:59Z', '2026-11-29T23:00:00Z'],
+    ['America/Toronto', '2026-11-29T23:00:00Z', '2026-11-30T05:00:00Z'],
+  ]) {
+    const context = await browser.newContext({ timezoneId, baseURL })
+    try {
+      const page = await context.newPage()
+      await page.clock.setFixedTime(new Date(usableAt))
+      await page.goto('/parametres')
+      await expandSettings(page, 'gifts')
+      const input = page.getByRole('textbox', { name: 'Code cadeau', exact: true })
+      const submit = page.getByRole('button', { name: 'Utiliser', exact: true })
+      await input.fill('9WVA-5G7Q-H3UG-PCHA')
+      await submit.click()
+      await expect(page.locator('#gift-note')).toHaveText('1 booster Hunger Games ajouté à vos boosters.')
+      await page.clock.setFixedTime(new Date(cutoff))
+      await input.fill('9WVA-5G7Q-H3UG-PCHA')
+      await submit.click()
+      await expect(page.locator('#gift-note')).toHaveText('Ce code cadeau a expiré.')
+    } finally { await context.close() }
+  }
 })
 
 test('les anciens codes cadeaux sont retirés et ne créditent plus rien', async ({ page }) => {

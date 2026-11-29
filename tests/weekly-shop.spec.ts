@@ -168,8 +168,15 @@ test('Noël actif reste achetable et ses cartes restent temporaires', async ({ p
   await buy.click()
   const purchased = page.getByRole('button', { name: 'merry xmas ajouté', exact: true })
   await expect(purchased).toBeEnabled()
+  const check = purchased.locator('.shop-purchase-check')
+  await check.evaluate(element => element.setAttribute('data-first-purchase', 'true'))
   await purchased.click()
-  await expect.poll(() => page.evaluate(async () => { const path = '/src/storage/database.ts', { db } = await import(path); return (await db.boosterStock.get('christmas-gift'))?.quantity })).toBe(2)
+  await expect.poll(() => page.evaluate(async () => {
+    const path = '/src/storage/database.ts', { db } = await import(path)
+    return { quantity: (await db.boosterStock.get('christmas-gift'))?.quantity, fragments: (await db.player.get('local'))?.fragments }
+  })).toEqual({ quantity: 2, fragments: 99_940 })
+  await expect(check).toHaveCount(1)
+  await expect(purchased.locator('[data-first-purchase]')).toHaveCount(0)
   await page.getByRole('link', { name: 'Vos boosters', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Ouvrir le booster Memory Frame', exact: true })).toBeVisible()
   await page.locator('.phantom-home .booster-carousel-track').press('End')

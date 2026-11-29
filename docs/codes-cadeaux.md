@@ -2,11 +2,11 @@
 
 ## Legenda Completa — annonce 13
 
-Le code `KQRG-6S3W-JGF2-8U49` donne un booster Legenda Completa, une fois par sauvegarde. Il expire le 29 novembre 2026 à 23 h 07, heure de Paris. Le booster rejoint la réserve et garantit cinq cartes légendaires.
+Le code `KQRG-6S3W-JGF2-8U49` donne un booster Legenda Completa, une fois par sauvegarde. Il expire 24 h après sa génération, le 29 novembre 2026 à 22 h 07 UTC. Le booster rejoint la réserve et garantit cinq cartes légendaires.
 
 ## Hunger Games — annonce 12
 
-Le code public `9WVA-5G7Q-H3UG-PCHA` donne **un booster Hunger Games**, une seule fois par sauvegarde. Il expire le **30 novembre 2026 à 00 h, heure de Paris** (29 novembre à 23 h UTC). Les boosters événement rejoignent la même réserve que les achats ; leur titre apparaît dans la confirmation. La version applicative reste à 1.6.2.
+Le code public `9WVA-5G7Q-H3UG-PCHA` donne **un booster Hunger Games**, une seule fois par sauvegarde. Il expire le **30 novembre 2026 à 00 h dans le fuseau du joueur**. Les boosters événement rejoignent la même réserve que les achats et leur titre apparaît dans la confirmation.
 
 ## Bonus de la semaine
 
@@ -14,21 +14,21 @@ Le titre du carrousel affiche le stock du bonus sélectionné, quota de la semai
 
 Chaque code de bonus ajoute des rerolls gratuits ou des cartes fragments mystère au compteur correspondant dans **Boutique → Bonus de la semaine**. Les codes sont utilisables une fois par sauvegarde. Les crédits restent disponibles jusqu’à leur utilisation, y compris après le renouvellement hebdomadaire.
 
-La note de mise à jour 9 publie `Z5YW-2G99-6JR8-CEEH`, un code existant donnant deux Memory Frame, utilisable une fois par sauvegarde jusqu’au 1er janvier 2027 à 00 h, heure de Paris. Aucun nouveau code n’est généré pour cette publication.
+La note de mise à jour 9 publie `Z5YW-2G99-6JR8-CEEH`, un code existant donnant deux Memory Frame, utilisable une fois par sauvegarde jusqu’au 1er janvier 2027 à 00 h, heure locale. Aucun nouveau code n’est généré pour cette publication.
 
-Le lot du 8 novembre 2026 contient deux codes de deux rerolls et deux codes de deux cartes mystère. Il expire le 1er janvier 2027 à 00 h, heure de Paris. Un code de reroll est publié dans la note de mise à jour 8. Les trois autres sont dans les lots privés.
+Le lot du 8 novembre 2026 contient deux codes de deux rerolls et deux codes de deux cartes mystère. Il expire le 1er janvier 2027 à 00 h, heure locale. Un code de reroll est publié dans la note de mise à jour 8. Les trois autres sont dans les lots privés.
 
 ## Promos PR-001 et PR-002
 
-Les codes de **Bizave TCG bêta (PR-001)** et de **Merry Wifemas (PR-002)** donnent chacun un exemplaire au format **Classique**, finition **Alternative**. La carte et le registre sont écrits dans la même transaction. La page de passage en 1.5.0 affiche le code PR-001 aux joueurs qui ont une sauvegarde bêta sur leur appareil. Ce code expire le 2 décembre 2026 à 00 h, heure de Paris.
+Les codes de **Bizave TCG bêta (PR-001)** et de **Merry Wifemas (PR-002)** donnent chacun un exemplaire au format **Classique**, finition **Alternative**. La carte et le registre sont écrits dans la même transaction. La page de passage en 1.5.0 affiche le code PR-001 aux joueurs qui ont une sauvegarde bêta sur leur appareil. Ce code expire le 2 décembre 2026 à 00 h, heure locale.
 
 ## Lot découverte du 5 novembre 2026
 
-Dix codes ont été ajoutés : deux donnant chacun **2 Memory Frame**, deux donnant chacun **2 Anima Isekai**, deux donnant chacun **2 epico stellari**, deux donnant chacun **2 rarity only**, et deux donnant chacun **200 fragments**. Ils expirent le **1er janvier 2027 à 00 h, heure de Paris**, soit le 31 décembre 2026 à 23 h UTC. La liste de distribution reste privée dans `.local/gift-codes/landing-2026-11-05.md`. Chaque code reste utilisable une seule fois par sauvegarde. Les codes ne sont pas affichés sur la landing.
+Dix codes ont été ajoutés : deux donnant chacun **2 Memory Frame**, deux donnant chacun **2 Anima Isekai**, deux donnant chacun **2 epico stellari**, deux donnant chacun **2 rarity only**, et deux donnant chacun **200 fragments**. Ils expirent le **1er janvier 2027 à 00 h, heure locale**. La liste de distribution reste privée dans `.local/gift-codes/landing-2026-11-05.md`. Chaque code reste utilisable une seule fois par sauvegarde. Les codes ne sont pas affichés sur la landing.
 
 Dans **Options**, la section **Code cadeau** suit **Collection** et précède **Don des cartes**. Un code contient 16 caractères aléatoires, présentés en quatre groupes. La saisie accepte uniquement les lettres ASCII minuscules et majuscules, les chiffres et le tiret du milieu (-). Tous les autres caractères sont retirés à la saisie et au collage avant d’appliquer la limite de 16 caractères utiles et 19 caractères affichés (les trois séparateurs compris). Le texte sous le champ affiche l’aide au départ, puis la récompense ou l’erreur à la même place ; modifier la saisie réaffiche l’aide. Les codes expirent par défaut 24 h après leur génération. Une date explicite peut remplacer cette durée. Les anciens codes sans expiration ont été retirés du catalogue actif.
 
-Le catalogue public `src/data/gift-codes.json` contient les empreintes SHA-256, les récompenses et les horodatages issuedAt / expiresAt. L’empreinte porte sur le domaine `BizaveTCG/GiftCode/v1\n` suivi du code canonique, sans séparateurs et en majuscules. L’alphabet de 32 caractères exclut I, O, 0 et 1 ; les 16 symboles sont tirés uniformément par le générateur cryptographique de Node, soit 80 bits d’entropie. Il n’y a ni clé secrète dans le navigateur, ni serveur applicatif, ni signature à transporter dans chaque code.
+Le catalogue public `src/data/gift-codes.json` contient les empreintes SHA-256, les récompenses, l’horodatage `issuedAt` et l’échéance `expiresAt`. Cette échéance est un horodatage pour un instant fixe ou une date ISO sans fuseau pour une heure locale. L’empreinte porte sur le domaine `BizaveTCG/GiftCode/v1\n` suivi du code canonique, sans séparateurs et en majuscules. L’alphabet de 32 caractères exclut I, O, 0 et 1 ; les 16 symboles sont tirés uniformément par le générateur cryptographique de Node, soit 80 bits d’entropie. Il n’y a ni clé secrète dans le navigateur, ni serveur applicatif, ni signature à transporter dans chaque code.
 
 Les anciens lots suivants sont désormais invalides (historique) :
 
@@ -50,7 +50,7 @@ npm run gifts:generate -- --booster epico-stellari --quantity 2 --count 10
 npm run gifts:generate -- --booster phantom-blood --quantity 2 --fragments 100 --count 10
 npm run gifts:generate -- --booster rarity-only --quantity 5 --count 10
 npm run gifts:generate -- --boosters phantom-blood,anima-isekai,epico-stellari,rarity-only --quantity 1 --count 5
-npm run gifts:generate -- --promo-card bizave-tcg-beta --count 1 --expires-at "2026-12-02T00:00:00+01:00"
+npm run gifts:generate -- --promo-card bizave-tcg-beta --count 1 --expires-at "2026-12-02T00:00:00"
 npm run gifts:generate -- --weekly-bonus reroll --quantity 2 --count 2
 npm run gifts:generate -- --weekly-bonus fragments --quantity 2 --count 2
 ```
@@ -73,10 +73,10 @@ Cinq codes donnent chacun un exemplaire de Memory Frame, Anima Isekai, epico ste
 
 ## Expiration
 
-Sans option, les nouveaux codes expirent 24 h après leur génération, pas 24 h après leur première saisie. Pour une échéance explicite, fournir une date ISO avec fuseau :
+Sans option, les nouveaux codes expirent 24 h après leur génération. Une date ISO sans fuseau fixe l’échéance à l’heure locale du joueur.
 
 ```sh
-npm run gifts:generate -- --fragments 100 --count 1 --expires-at "2026-12-01T22:00:00+01:00"
+npm run gifts:generate -- --fragments 100 --count 1 --expires-at "2026-12-01T22:00:00"
 ```
 
-La liste privée et le catalogue public enregistrent la même échéance. La réception vérifie cette échéance avant tout crédit. Les registres des cadeaux déjà utilisés restent conservés.
+Ajouter un décalage ISO ou `Z` fixe un instant commun à tous les joueurs. La liste privée et le catalogue public enregistrent la même échéance. La réception vérifie cette échéance avant tout crédit. Les registres des cadeaux déjà utilisés restent conservés.

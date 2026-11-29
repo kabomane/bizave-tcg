@@ -7,7 +7,7 @@
       "quantity": 2
     },
     "issuedAt": 1793876619833,
-    "expiresAt": 1798758000000
+    "expiresAt": "2027-01-01T00:00:00"
   },
   {
     "codeHash": "f284284a0857fa70d9ce9324e0b644a934290c74b54d6ca95ffaa9003f434a93",
@@ -17,7 +17,7 @@
       "quantity": 2
     },
     "issuedAt": 1793876619833,
-    "expiresAt": 1798758000000
+    "expiresAt": "2027-01-01T00:00:00"
   },
   {
     "codeHash": "0a9cdfa2a0a866efe666dbd0b31008d76034539defec6dac781e849f29a6e0de",
@@ -27,7 +27,7 @@
       "quantity": 2
     },
     "issuedAt": 1793876620004,
-    "expiresAt": 1798758000000
+    "expiresAt": "2027-01-01T00:00:00"
   },
   {
     "codeHash": "c977278fdc34a6eda3f6c3c64c826311817e4f1565edff1ccec04a7cbcb6e40c",
@@ -37,7 +37,7 @@
       "quantity": 2
     },
     "issuedAt": 1793876620004,
-    "expiresAt": 1798758000000
+    "expiresAt": "2027-01-01T00:00:00"
   },
   {
     "codeHash": "974039667e83588cea1fc83f4002e2d13943ebc6566f65c3b6f39f9849e7010e",
@@ -47,7 +47,7 @@
       "quantity": 2
     },
     "issuedAt": 1793876620181,
-    "expiresAt": 1798758000000
+    "expiresAt": "2027-01-01T00:00:00"
   },
   {
     "codeHash": "200dc73efd2ccdcca78acf3c5c3afe4e431a4736e6d2573a901e05549d621221",
@@ -57,7 +57,7 @@
       "quantity": 2
     },
     "issuedAt": 1793876620181,
-    "expiresAt": 1798758000000
+    "expiresAt": "2027-01-01T00:00:00"
   },
   {
     "codeHash": "a23ebb9a1b525b5595498801a2255132b19c892eaf80f82a57052ada3b81fec2",
@@ -67,7 +67,7 @@
       "quantity": 2
     },
     "issuedAt": 1793876620344,
-    "expiresAt": 1798758000000
+    "expiresAt": "2027-01-01T00:00:00"
   },
   {
     "codeHash": "df81e7d89b983764cfdc73cd176f067847975ba93fe2fb1a2bd44603a0731c85",
@@ -77,7 +77,7 @@
       "quantity": 2
     },
     "issuedAt": 1793876620344,
-    "expiresAt": 1798758000000
+    "expiresAt": "2027-01-01T00:00:00"
   },
   {
     "codeHash": "2a0ecff39b0ca80bbfd5f96182a7972b672829d73a306532dc9b8ac4b2a30744",
@@ -86,7 +86,7 @@
       "amount": 200
     },
     "issuedAt": 1793876620499,
-    "expiresAt": 1798758000000
+    "expiresAt": "2027-01-01T00:00:00"
   },
   {
     "codeHash": "ad0811257a4879c3514dd677db1231d1d8ea30da7c606b1cf82c9b985a7307ac",
@@ -95,7 +95,7 @@
       "amount": 200
     },
     "issuedAt": 1793876620499,
-    "expiresAt": 1798758000000
+    "expiresAt": "2027-01-01T00:00:00"
   },
   {
     "codeHash": "55c4370aa5585062461b4135d33206c2c7b89d5c79bb1e9835261b22b63457c3",
@@ -104,7 +104,7 @@
       "cardId": "bizave-tcg-beta"
     },
     "issuedAt": 1794152423553,
-    "expiresAt": 1796166000000
+    "expiresAt": "2026-12-02T00:00:00"
   },
   {
     "codeHash": "458384a83eeae340afdff7732ba2286fe24ee0226d8b043820c24e95dc57e47f",
@@ -114,7 +114,7 @@
       "quantity": 2
     },
     "issuedAt": 1794153761405,
-    "expiresAt": 1798758000000
+    "expiresAt": "2027-01-01T00:00:00"
   },
   {
     "codeHash": "9452915ea63d826a697a5e79dbb5c8932b558062a4c49323bd9074a107129239",
@@ -124,7 +124,7 @@
       "quantity": 2
     },
     "issuedAt": 1794153761405,
-    "expiresAt": 1798758000000
+    "expiresAt": "2027-01-01T00:00:00"
   },
   {
     "codeHash": "114368d700fff293dc532df2963ad689e017594b462770f6bf8b332e1ba9a0e6",
@@ -134,7 +134,7 @@
       "quantity": 2
     },
     "issuedAt": 1794153762043,
-    "expiresAt": 1798758000000
+    "expiresAt": "2027-01-01T00:00:00"
   },
   {
     "codeHash": "cfa038dff6aaef527e9cbc91ee6c95bc0be773e4d0e0fe701bc69d6f2622b1f0",
@@ -144,7 +144,7 @@
       "quantity": 2
     },
     "issuedAt": 1794153762043,
-    "expiresAt": 1798758000000
+    "expiresAt": "2027-01-01T00:00:00"
   },
   {
     "codeHash": "2f9b6a7dd4445f400815afed703c9d4b91d0dfb9f9402ed83385cdd946ff277c",
@@ -153,7 +153,7 @@
       "cardId": "merry-wifemas"
     },
     "issuedAt": 1794172241495,
-    "expiresAt": 1799276400000
+    "expiresAt": "2027-01-07T00:00:00"
   },
   {
     "codeHash": "0ce86abee2467f55062766df72b77aafdb00ca072287269cb1c7e6538dcc82bd",
@@ -163,7 +163,7 @@
       "quantity": 1
     },
     "issuedAt": 1794944545304,
-    "expiresAt": 1795993200000
+    "expiresAt": "2026-11-30T00:00:00"
   },
   {
     "codeHash": "65433c0b779cd80f66f854827fe813ef09c551a98eef310a11305b9147dbb6b8",

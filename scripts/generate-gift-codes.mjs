@@ -4,13 +4,17 @@ import { fileURLToPath, URL } from 'node:url'
 import { parseArgs } from 'node:util'
 import process from 'node:process'
 import { GIFT_CODE_ALPHABET, hashGiftCode } from '../src/gifts/format.ts'
+import { giftExpiryTimestamp } from '../src/gifts/expiry.ts'
 
 const root = new URL('../', import.meta.url)
 const { values } = parseArgs({ options: { booster: { type: 'string' }, boosters: { type: 'string' }, 'promo-card': { type: 'string' }, 'weekly-bonus': { type: 'string' }, quantity: { type: 'string' }, fragments: { type: 'string' }, count: { type: 'string' }, 'expires-at': { type: 'string' } } })
 const issuedAt = Date.now()
-if (values['expires-at'] && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/.test(values['expires-at'])) throw new Error('Utilisez --expires-at avec une date ISO et son fuseau, par exemple 2026-12-01T22:00:00+01:00.')
-const expiresAt = values['expires-at'] ? Date.parse(values['expires-at']) : issuedAt + 24 * 60 * 60 * 1000
-if (!Number.isSafeInteger(expiresAt) || expiresAt <= issuedAt) throw new Error('La date d’expiration doit être dans le futur.')
+const deadline = values['expires-at']
+const absoluteDeadline = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/
+const expiresAt = deadline === undefined ? issuedAt + 24 * 60 * 60 * 1000 : absoluteDeadline.test(deadline) ? Date.parse(deadline) : deadline
+const expiryTimestamp = giftExpiryTimestamp(expiresAt)
+if (!Number.isSafeInteger(expiryTimestamp)) throw new Error('Utilisez --expires-at avec une date ISO, par exemple 2026-12-01T22:00:00 pour une échéance en heure locale.')
+if (expiryTimestamp <= issuedAt) throw new Error('La date d’expiration doit être dans le futur.')
 function positive(value, label) {
   if (!value || !/^\d+$/.test(value) || !Number.isSafeInteger(Number(value)) || Number(value) < 1) throw new Error(`${label} doit être un entier positif.`)
   return Number(value)
@@ -61,8 +65,9 @@ await mkdir(directory, { recursive: true })
 const batchId = `${new Date().toISOString().replace(/[:.]/g, '-')}-${randomBytes(4).toString('hex')}`
 const privatePath = new URL(`${batchId}.json`, directory)
 // Persist the only cleartext copy before making any of its hashes redeemable.
-await writeFile(privatePath, JSON.stringify({ batchId, createdAt: new Date(issuedAt).toISOString(), expiresAt: new Date(expiresAt).toISOString(), codes: entries }, null, 2) + '\n', { flag: 'wx', mode: 0o600 })
+await writeFile(privatePath, JSON.stringify({ batchId, createdAt: new Date(issuedAt).toISOString(), expiresAt: typeof expiresAt === 'number' ? new Date(expiresAt).toISOString() : expiresAt, codes: entries }, null, 2) + '\n', { flag: 'wx', mode: 0o600 })
 const temporary = new URL(`src/data/.gift-codes-${batchId}.tmp`, root)
-await writeFile(temporary, JSON.stringify([...catalogue.filter(gift => Number.isSafeInteger(gift.expiresAt) && gift.expiresAt > issuedAt), ...entries.map(({ codeHash, reward, issuedAt, expiresAt }) => ({ codeHash, reward, issuedAt, expiresAt }))], null, 2) + '\n', { flag: 'wx' })
+// Keep local deadlines until they have passed even in UTC−12.
+await writeFile(temporary, JSON.stringify([...catalogue.filter(gift => giftExpiryTimestamp(gift.expiresAt, '-12:00') > issuedAt), ...entries.map(({ codeHash, reward, issuedAt, expiresAt }) => ({ codeHash, reward, issuedAt, expiresAt }))], null, 2) + '\n', { flag: 'wx' })
 await rename(temporary, cataloguePath)
 process.stdout.write(`${count} codes créés. Liste privée : ${fileURLToPath(privatePath)}\n`)

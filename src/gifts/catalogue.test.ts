@@ -5,6 +5,7 @@ import { boosters } from '../data/boosters'
 import { eventBoosters } from '../data/events'
 import { canUseBoosterStock } from '../game/boosterAvailability'
 import { GIFT_CODE_HASH_PATTERN } from './format'
+import { giftExpiryTimestamp } from './expiry'
 import type { GiftCodeDefinition } from './types'
 
 describe('catalogue public des cadeaux', () => {
@@ -16,7 +17,8 @@ describe('catalogue public des cadeaux', () => {
       expect(Object.keys(gift).sort()).toEqual(['codeHash', 'expiresAt', 'issuedAt', 'reward'])
       expect(gift.codeHash).toMatch(GIFT_CODE_HASH_PATTERN)
       expect(Number.isSafeInteger(gift.issuedAt) && gift.issuedAt >= 0).toBe(true)
-      expect(Number.isSafeInteger(gift.expiresAt) && gift.expiresAt > gift.issuedAt).toBe(true)
+      const expiresAt = giftExpiryTimestamp(gift.expiresAt)
+      expect(Number.isSafeInteger(expiresAt) && expiresAt > gift.issuedAt).toBe(true)
       if (gift.reward.type === 'booster') {
         expect(available.has(gift.reward.boosterId)).toBe(true)
         expect(Number.isSafeInteger(gift.reward.quantity) && gift.reward.quantity > 0).toBe(true)
