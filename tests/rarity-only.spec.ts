@@ -23,7 +23,7 @@ test('rarity only : boutique à 400, taux rares garantis et ouverture sans créd
   await buy.click()
   await expect(page.getByRole('button', { name: 'rarity only ajouté', exact: true })).toBeVisible()
   await page.getByRole('link', { name: 'Vos boosters', exact: true }).click()
-  await expect(page.locator('.booster-carousel-slide')).toHaveCount(3)
+  await expect(page.locator('.booster-carousel-slide')).toHaveCount(4)
   await page.locator('.phantom-home .booster-carousel-track').press('End')
   await page.getByRole('button', { name: 'Ouvrir le booster rarity only', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Révéler la première carte', exact: true })).toBeVisible()

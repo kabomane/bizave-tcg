@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it } from 'vitest'
 import { cards, cardById } from '../data/cards'
 import { boosters } from '../data/boosters'
-import { activeEventBoosters, eventBoosters, eventCards } from '../data/events'
+import { eventBoosters, eventCards, HUNGER_GAMES_BOOSTER_ID } from '../data/events'
 import { drawPack, resolveBoosterPool, uuid } from '../game/engine'
 import { createWeeklyShop } from '../game/weeklyShop'
 import { createDailyShop } from '../game/dailyShop'
@@ -11,7 +11,7 @@ import { BizaveDatabase } from './database'
 import { ensureInstallation } from './installation'
 import { exportSave, importSave } from './saveTransfer'
 import { advanceReveal, buyBooster, finishOpening, initializeDatabase, openBooster } from './services'
-import { buyDailyBundle, openDailyBooster } from './dailyShop'
+import { buyDailyBundle, openDailyBooster, refreshDailyShop } from './dailyShop'
 
 const now = Date.parse('2026-11-14T12:00:00Z')
 let db: BizaveDatabase
@@ -78,11 +78,30 @@ it('achète un lot Hunger Games remisé puis conserve sa carte permanente', asyn
   expect(await db.drops.count()).toBe(1)
 })
 
+it('arrête les ventes Hunger Games à minuit et conserve la réserve et les lots du dernier jour', async () => {
+  const cutoff = new Date(2026, 11, 1).getTime()
+  const lastSale = cutoff - 180_000
+  const id = HUNGER_GAMES_BOOSTER_ID
+  await updateSettings({ devEventAlwaysActive: false }, db)
+  await db.player.update('local', { fragments: 500 })
+  const shop = createDailyShop(cards, lastSale, () => .99)
+  await db.dailyShop.put({ ...shop, rerollCount: 1, priorBundles: [{ boosterId: id, owned: 2 }] })
+  await buyDailyBundle(shop.dayStart, db, lastSale, 1)
+  await buyBooster(id, db, cutoff - 1)
+  await expect(buyBooster(id, db, cutoff)).rejects.toThrow(/disponible en boutique/)
+  const [next] = await Promise.all([refreshDailyShop(db, cutoff), refreshDailyShop(db, cutoff)])
+  expect(next.bundle.category).not.toBe('event')
+  expect((await db.boosterStock.get(id))?.quantity).toBe(shop.bundle.quantity + 3)
+  const opening = await openBooster(id, db, cutoff)
+  expect(opening.payment).toBe('shop')
+  expect((await db.boosterStock.get(id))?.quantity).toBe(shop.bundle.quantity + 2)
+  expect(await db.player.get('local')).toMatchObject({ fragments: 230, freePackStock: 5 })
+})
+
 it.each(eventBoosters.filter(booster => booster.id === 'new-year-2027'))('$title reste désactivé par défaut sans débit ni consommation du stock', async booster => {
   await updateSettings({ devEventAlwaysActive: false }, db)
   await db.player.update('local', { fragments: 100 })
   await db.boosterStock.put({ boosterId: booster.id, quantity: 1, updatedAt: now })
-  expect(activeEventBoosters().map(event => event.id)).toEqual(['hunger-games-2026'])
   await expect(buyBooster(booster.id, db, now)).rejects.toThrow(/disponible en boutique/)
   await expect(openBooster(booster.id, db, now)).rejects.toThrow(/indisponible/)
   expect(await db.player.get('local')).toMatchObject({ fragments: 100, freePackStock: 5 })

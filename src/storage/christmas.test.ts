@@ -34,12 +34,12 @@ it('sépare les vingt cadeaux temporaires et PR-002 des pools habituels', () => 
   expect(pools.every(id => id !== 'merry-wifemas' && !christmasCardById.has(id))).toBe(true)
 })
 
-it('achète six paquets à 30 fragments puis révèle une carte sans collection ni découverte', async () => {
+it('achète six paquets à 15 fragments puis révèle une carte sans collection ni découverte', async () => {
   const id = christmasBooster.id
-  await db.player.update('local', { fragments: 205 })
+  await db.player.update('local', { fragments: 100 })
   await Promise.all(Array.from({ length: 6 }, () => buyBooster(id, db, now)))
   await expect(buyBooster(id, db, now)).rejects.toThrow(/pas assez/)
-  expect(await db.player.get('local')).toMatchObject({ fragments: 25, freePackStock: 5 })
+  expect(await db.player.get('local')).toMatchObject({ fragments: 10, freePackStock: 5 })
   expect((await db.boosterStock.get(id))?.quantity).toBe(6)
   const first = await openBooster(id, db, now)
   expect(first.results).toHaveLength(1)
@@ -56,15 +56,17 @@ it('achète six paquets à 30 fragments puis révèle une carte sans collection 
   expect(await db.weeklyShop.count()).toBe(0)
 })
 
-it('masque le stock de Noël hors événement sans retirer les exemplaires achetés', async () => {
+it('démarre les ventes de Noël à minuit et exige un exemplaire acheté pour ouvrir', async () => {
+  const cutoff = new Date(2026, 11, 1).getTime()
   const id = christmasBooster.id
-  await db.player.update('local', { fragments: 200 })
-  await buyBooster(id, db, now)
   await updateSettings({ devEventAlwaysActive: false }, db)
-  await expect(buyBooster(id, db, now)).rejects.toThrow(/disponible en boutique/)
-  await expect(openBooster(id, db, now)).rejects.toThrow(/indisponible/)
-  expect((await db.boosterStock.get(id))?.quantity).toBe(1)
-  expect((await db.player.get('local'))?.fragments).toBe(170)
+  await db.player.update('local', { fragments: 15, maxObservedClockAt: cutoff - 1 })
+  await expect(buyBooster(id, db, cutoff - 1)).rejects.toThrow(/disponible en boutique/)
+  await expect(openBooster(id, db, cutoff)).rejects.toThrow(/aucun exemplaire/)
+  await expect(buyBooster(id, db, cutoff)).resolves.toMatchObject({ fragmentsSpent: 15 })
+  await expect(openBooster(id, db, cutoff)).resolves.toMatchObject({ payment: 'shop' })
+  expect((await db.boosterStock.get(id))?.quantity).toBe(0)
+  expect(await db.player.get('local')).toMatchObject({ fragments: 0, freePackStock: 5 })
 })
 
 it('reprend une révélation temporaire transférée sans créer de carte permanente', async () => {

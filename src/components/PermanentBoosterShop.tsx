@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { boosters } from '../data/boosters'
-import { christmasBooster, isChristmasEventActive } from '../data/christmas'
-import { activeEventBoosters } from '../data/events'
+import { christmasBooster } from '../data/christmas'
+import { HUNGER_GAMES_BOOSTER_ID } from '../data/events'
 import { shopBoosters, shopOffer } from '../game/boosterAvailability'
+import type { BoosterDefinition } from '../game/types'
 import { buyBooster } from '../storage/services'
 import { fragmentPurchaseCost } from '../settings/development'
 import { useSettings } from '../settings/useSettings'
@@ -12,7 +13,7 @@ import { ShopBuyButton } from './ShopBuyButton'
 import { ErrorNotice } from './ui'
 import { errorText } from './format'
 
-export function PermanentBoosterShop() {
+export function PermanentBoosterShop({ eventOffers }: { eventOffers: readonly BoosterDefinition[] }) {
   const { player } = useGame(), settings = useSettings()
   const [purchased, setPurchased] = useState<{ id: string; receipt: number } | null>(null), [busy, setBusy] = useState<string | null>(null), [error, setError] = useState('')
   const lock = useRef(false), receiptSequence = useRef(0)
@@ -22,7 +23,11 @@ export function PermanentBoosterShop() {
     lock.current = true; setBusy(id); setError('')
     try { await buyBooster(id); setPurchased({ id, receipt: ++receiptSequence.current }) } catch (e) { setError(errorText(e)) } finally { lock.current = false; setBusy(null) }
   }
-  const groups = [{ title: 'Boosters permanents', note: '', offers: shopBoosters(boosters) }, ...(isChristmasEventActive(settings) ? [{ title: 'Événement de Noël', note: '', offers: [christmasBooster] }] : []), ...activeEventBoosters(settings).map(booster => ({ title: `Événement ${booster.title}`, note: booster.id === 'hunger-games-2026' ? 'Jusqu’au 30 novembre à 00h' : '', offers: [booster] }))]
+  const groups = [{ title: 'Boosters permanents', note: '', offers: shopBoosters(boosters) }, ...eventOffers.map(booster => ({
+    title: booster.id === christmasBooster.id ? 'Événement de Noël' : `Événement ${booster.title}`,
+    note: booster.id === HUNGER_GAMES_BOOSTER_ID ? 'Jusqu’au 30 novembre à 23h59' : '',
+    offers: [booster],
+  }))]
   return <div className="permanent-shop">{groups.map(group => <section key={group.title} aria-label={group.title}>
     {group.title !== 'Boosters permanents' && <div className="section-line"><h3>{group.title}{group.note && <> · <span>{group.note}</span></>}</h3></div>}
     <div className="permanent-grid">{group.offers.map(booster => {

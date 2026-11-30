@@ -1,19 +1,17 @@
 import { cards } from './cards'
+import { christmasBooster } from './christmas'
 import type { BoosterDefinition } from '../game/types'
 import { developmentOptionEnabled } from '../settings/development'
 import type { Preferences } from '../settings/preferences'
 
-// Activate each event here when its release is scheduled.
-const EVENT_ACTIVE: Record<string, boolean> = {
-  'hunger-games-2026': true,
-  'new-year-2027': false,
-}
+export const HUNGER_GAMES_BOOSTER_ID = 'hunger-games-2026'
+export const EVENT_ROTATION_AT = new Date(2026, 11, 1).getTime()
 
 export const eventCards = cards.filter(card => card.eventId)
 
 export const eventBoosters: BoosterDefinition[] = [
   {
-    id: 'hunger-games-2026', eventId: 'hunger-games-2026', title: 'Hunger Games',
+    id: HUNGER_GAMES_BOOSTER_ID, eventId: HUNGER_GAMES_BOOSTER_ID, title: 'Hunger Games',
     subtitle: '', description: '',
     artwork: { design: 'bloc' as const, emoji: '🏹', colors: { primary: '#975a29', secondary: '#251c17', shine: '#f5dba2', glow: '#c37b35' } },
     order: 6,
@@ -26,7 +24,7 @@ export const eventBoosters: BoosterDefinition[] = [
   },
 ].map(event => {
   const cardIds = eventCards.filter(card => card.eventId === event.eventId).map(card => card.id)
-  const isHungerGames = event.id === 'hunger-games-2026'
+  const isHungerGames = event.id === HUNGER_GAMES_BOOSTER_ID
   return {
     ...event, subtitle: `${cardIds.length} cartes`,
     access: { type: 'shop', price: 30 }, cardsPerPack: 1,
@@ -40,10 +38,9 @@ export const eventBoosters: BoosterDefinition[] = [
   }
 })
 
-export function isEventBoosterActive(id: string, preferences?: Preferences) {
-  return Object.hasOwn(EVENT_ACTIVE, id) && (EVENT_ACTIVE[id] || developmentOptionEnabled('devEventAlwaysActive', preferences))
-}
+const hungerGamesBooster = eventBoosters.find(booster => booster.id === HUNGER_GAMES_BOOSTER_ID)!
 
-export function activeEventBoosters(preferences?: Preferences) {
-  return eventBoosters.filter(booster => isEventBoosterActive(booster.id, preferences))
+export function eventShopBoosters(christmasSeason: boolean, preferences?: Preferences): readonly [BoosterDefinition, ...BoosterDefinition[]] {
+  if (developmentOptionEnabled('devEventAlwaysActive', preferences)) return [christmasBooster, ...eventBoosters]
+  return [christmasSeason ? christmasBooster : hungerGamesBooster]
 }

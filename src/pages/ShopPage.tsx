@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, Clock3 } from 'lucide-react'
 import { useGame } from '../components/useGame'
-import { useClockValue, useNow } from '../components/useNow'
+import { useClockValue, useDeadlineReached, useNow } from '../components/useNow'
 import { BoosterPack } from '../components/BoosterPack'
 import { BoosterSectionHeading } from '../components/BoosterSectionHeading'
 import { ShopCarousel } from '../components/ShopCarousel'
@@ -10,6 +10,7 @@ import { CollectibleCard } from '../components/CollectibleCard'
 import { ErrorNotice } from '../components/ui'
 import { errorText, formatShopCountdown } from '../components/format'
 import { cardById } from '../data/cards'
+import { EVENT_ROTATION_AT, eventShopBoosters, HUNGER_GAMES_BOOSTER_ID } from '../data/events'
 import { variantKey } from '../game/engine'
 import { SALES_CLOSE_MS, weeklyRerollCount, type WeeklyOffer } from '../game/weeklyShop'
 import { dailyDefinition } from '../game/dailyShop'
@@ -57,6 +58,8 @@ export function ShopPage() {
   const settings = useSettings()
   const [error, setError] = useState(''), [busy, setBusy] = useState<string | null>(null), [showRates, setShowRates] = useState(false)
   const lock = useRef(false)
+  const christmasSeason = useDeadlineReached(EVENT_ROTATION_AT, player.maxObservedClockAt)
+  const eventOffers = eventShopBoosters(christmasSeason, settings)
   const dailyExpired = useClockValue(now => !!daily && Math.max(now, player.maxObservedClockAt) >= daily.renewAt)
   const weeklyExpired = useClockValue(now => !!weekly && Math.max(now, player.maxObservedClockAt) >= weekly.rerollAt)
   const dailyClosed = useClockValue(now => !!daily && Math.max(now, player.maxObservedClockAt) >= daily.renewAt - SALES_CLOSE_MS)
@@ -72,7 +75,8 @@ export function ShopPage() {
     } catch (e) { setError(errorText(e)); await Promise.all([refreshDailyShop(), refreshWeeklyShop()]).catch(() => {}) }
     finally { lock.current = false; setBusy(null) }
   }
-  const bundle = daily?.bundle, definition = bundle && dailyDefinition(bundle.boosterId)
+  const bundle = christmasSeason && daily?.bundle.boosterId === HUNGER_GAMES_BOOSTER_ID ? undefined : daily?.bundle
+  const definition = bundle && dailyDefinition(bundle.boosterId)
   return <section className="weekly-shop-page redesigned-shop">
     <BoosterSectionHeading title="Boutique" linkTo="/" linkLabel="Vos boosters" back onShowRates={() => setShowRates(true)} />
     <nav className="shop-tabs" aria-label="Rubriques de la boutique">{[['daily', "Aujourd’hui"], ['weekly', 'Cette semaine'], ['permanent', 'Permanents']].map(([id, title]) => <a key={id} href={`#${id}`}>{title}</a>)}</nav>
@@ -107,7 +111,7 @@ export function ShopPage() {
         <WeeklyBonusShop key={weekly.weekStart} shop={weekly} player={player} expired={weeklyExpired} dailyDayStart={daily?.dayStart} dailyExpired={dailyExpired} />
       </>}
     </section>
-    <section className="shop-section" id="permanent" aria-labelledby="permanent-title"><div className="shop-section-head"><h2 id="permanent-title">Permanents</h2><span className="section-note">Toujours disponibles</span></div><PermanentBoosterShop /></section>
-    {showRates && <ShopRatesDialog onClose={() => setShowRates(false)} />}
+    <section className="shop-section" id="permanent" aria-labelledby="permanent-title"><div className="shop-section-head"><h2 id="permanent-title">Permanents</h2><span className="section-note">Toujours disponibles</span></div><PermanentBoosterShop eventOffers={eventOffers} /></section>
+    {showRates && <ShopRatesDialog eventOffers={eventOffers} onClose={() => setShowRates(false)} />}
   </section>
 }

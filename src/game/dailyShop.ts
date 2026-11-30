@@ -1,12 +1,11 @@
 import { boosters } from '../data/boosters'
-import { christmasBooster, christmasCards } from '../data/christmas'
-import { eventBoosters, isEventBoosterActive } from '../data/events'
+import { christmasBooster } from '../data/christmas'
+import { EVENT_ROTATION_AT, eventBoosters, HUNGER_GAMES_BOOSTER_ID } from '../data/events'
 import { DEFAULT_ART_VARIANT_RATES, DEFAULT_FINISH_RATES, DEFAULT_RARITY_RATES } from './config'
 import { resolveBoosterPool, secureRandom, weightedPick } from './engine'
 import { shopOffer } from './boosterAvailability'
 import { localMidnight, redistributeRates, showcasePrice, type WeeklyOffer } from './weeklyShop'
 import type { BoosterDefinition, CardDefinition, Rarity } from './types'
-import type { Preferences } from '../settings/preferences'
 
 type Rng = () => number
 export type DailyCategory = 'classic' | 'special' | 'event'
@@ -30,7 +29,7 @@ export const DAILY_SELECTION = [
   { id: 'epico-stellari', category: 'special', weight: 5 },
   { id: 'legenda-completa', category: 'special', weight: 1 },
   { id: christmasBooster.id, category: 'event', weight: 1 },
-  { id: 'hunger-games-2026', category: 'event', weight: 1 },
+  { id: HUNGER_GAMES_BOOSTER_ID, category: 'event', weight: 1 },
 ] as const
 export const DAILY_CARD_RATES = { rarity: DEFAULT_RARITY_RATES, finish: DEFAULT_FINISH_RATES, illustration: DEFAULT_ART_VARIANT_RATES }
 export function dailyDefinition(id: string): BoosterDefinition | undefined {
@@ -44,11 +43,11 @@ export function pickWeighted<T extends string>(items: readonly { id: T; weight: 
   if (!items.length || new Set(items.map(i => i.id)).size !== items.length || items.some(i => !Number.isFinite(i.weight) || i.weight <= 0)) throw new Error('Configuration pondérée invalide.')
   return weightedPick(Object.fromEntries(items.map(i => [i.id, i.weight])) as Record<T, number>, rng)
 }
-export function eligibleDailyEntries(catalogue: CardDefinition[], eventActive = isEventBoosterActive('hunger-games-2026')): DailyEntry[] {
+export function eligibleDailyEntries(catalogue: CardDefinition[], hungerGamesActive: boolean): DailyEntry[] {
   return DAILY_SELECTION.flatMap(entry => {
     const definition = dailyDefinition(entry.id), price = definition && shopOffer(definition)?.price
-    if (!definition?.enabled || !price || (entry.category === 'event' && (!eventActive || entry.id !== 'hunger-games-2026'))) return []
-    const pool = resolveBoosterPool(definition, entry.id === christmasBooster.id ? christmasCards : catalogue)
+    if (!definition?.enabled || !price || (entry.category === 'event' && (!hungerGamesActive || entry.id !== HUNGER_GAMES_BOOSTER_ID))) return []
+    const pool = resolveBoosterPool(definition, catalogue)
     if (!pool.length) return []
     return [{ ...entry, unitPrice: price }]
   })
@@ -80,9 +79,8 @@ export function rollDailyCards(catalogue: CardDefinition[], rng: Rng = secureRan
   }
   return offers
 }
-export function createDailyShop(catalogue: CardDefinition[], now: number, rng: Rng = secureRandom, preferences?: Preferences): DailyShopRow {
-  const eventActive = isEventBoosterActive('hunger-games-2026', preferences)
-  return { id: 'current', ...dailyPeriod(now), bundle: rollDailyBundle(eligibleDailyEntries(catalogue, eventActive), DAILY_EVENT_CATEGORY_WEIGHT, rng), cards: rollDailyCards(catalogue, rng) }
+export function createDailyShop(catalogue: CardDefinition[], now: number, rng: Rng = secureRandom): DailyShopRow {
+  return { id: 'current', ...dailyPeriod(now), bundle: rollDailyBundle(eligibleDailyEntries(catalogue, now < EVENT_ROTATION_AT), DAILY_EVENT_CATEGORY_WEIGHT, rng), cards: rollDailyCards(catalogue, rng) }
 }
 export function validDailyShop(value: unknown, catalogue: CardDefinition[], { allowForeignPeriod = false } = {}): value is DailyShopRow {
   try {
@@ -96,7 +94,8 @@ export function validDailyShop(value: unknown, catalogue: CardDefinition[], { al
     if (row.priorBundles !== undefined && (!Array.isArray(row.priorBundles) || row.priorBundles.length > (row.rerollCount ?? 0) || row.priorBundles.some(b => !DAILY_SELECTION.some(e => e.id === b.boosterId) || !integer(b.owned) || b.owned < 1 || b.owned > 10))) return false
     const entry = DAILY_SELECTION.find(e => e.id === b.boosterId && e.category === b.category)
     const definition = entry && dailyDefinition(entry.id)
-    if (!definition || shopOffer(definition)?.price !== b.unitPrice) return false
+    const legacyChristmasPrice = b.boosterId === christmasBooster.id && b.unitPrice === 30
+    if (!definition || (!legacyChristmasPrice && shopOffer(definition)?.price !== b.unitPrice)) return false
     if (![b.quantity, b.discountPercent, b.normalPrice, b.price, b.owned].every(integer) || b.quantity < 5 || b.quantity > 10 || b.discountPercent < 5 || b.discountPercent > 20) return false
     if (b.normalPrice !== b.quantity * b.unitPrice || b.price !== Math.round(b.normalPrice * (100 - b.discountPercent) / 100) || typeof b.purchased !== 'boolean' || b.owned > b.quantity || (!b.purchased && b.owned !== 0)) return false
     if (!Array.isArray(row.cards) || row.cards.length > 3 || new Set(row.cards.map(o => o.cardId)).size !== row.cards.length) return false

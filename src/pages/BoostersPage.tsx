@@ -4,8 +4,8 @@ import { ArrowRight, Check, Clock3, PackageOpen } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { boosters } from '../data/boosters'
 import { cardById } from '../data/cards'
-import { christmasBooster, christmasCardById, isChristmasEventActive } from '../data/christmas'
-import { activeEventBoosters, eventBoosters } from '../data/events'
+import { christmasBooster, christmasCardById } from '../data/christmas'
+import { EVENT_ROTATION_AT, eventBoosters, eventShopBoosters, HUNGER_GAMES_BOOSTER_ID } from '../data/events'
 import { FREE_PACK_CAPACITY } from '../game/config'
 import { settleFreePackRecharge } from '../game/engine'
 import type { BoosterDefinition, OpenRecord } from '../game/types'
@@ -38,7 +38,7 @@ export function BoostersPage() {
   const { player, pendingOpening, boosterStock, drops, weeklyShop, dailyShop } = useGame()
   const settings = useSettings()
   const { selectedBoosterId } = settings
-  const christmasActive = isChristmasEventActive(settings)
+  const christmasSeason = useDeadlineReached(EVENT_ROTATION_AT, player.maxObservedClockAt)
   const [busy, setBusy] = useState(false), [tearing, setTearing] = useState(false), [error, setError] = useState('')
   const [showRates, setShowRates] = useState(false)
   const [recapIndex, setRecapIndex] = useState<number | null>(null)
@@ -65,13 +65,18 @@ export function BoostersPage() {
     quantity: priorWeeklyBoosters(weekly).reduce((total, batch) => total + batch.owned, weekly.booster.owned),
     updatedAt: weekly.weekStart,
   }] : [])], [boosterStock, weekly, daily, dailyPacks])
-  const choices = useMemo(() => [
-    ...availableBoosters(boosters, stockRows),
-    ...availableBoosters(weeklyDefinition ? [weeklyDefinition] : [], stockRows),
-    ...availableBoosters(christmasActive ? [christmasBooster] : [], stockRows),
-    ...availableBoosters(activeEventBoosters(settings), stockRows),
-    ...dailyPacks.map(p => p.definition),
-  ], [stockRows, weeklyDefinition, christmasActive, settings, dailyPacks])
+  const choices = useMemo(() => {
+    const permanent = availableBoosters(boosters, stockRows)
+    const [featured, ...otherEvents] = eventShopBoosters(christmasSeason, settings)
+    const storedEvents = eventBoosters.filter(event => event.id !== featured.id &&
+      (event.id === HUNGER_GAMES_BOOSTER_ID || otherEvents.includes(event)))
+    return [
+      ...permanent.slice(0, 2), featured, ...permanent.slice(2),
+      ...availableBoosters(weeklyDefinition ? [weeklyDefinition] : [], stockRows),
+      ...availableBoosters(storedEvents, stockRows),
+      ...dailyPacks.map(p => p.definition),
+    ]
+  }, [stockRows, weeklyDefinition, christmasSeason, settings, dailyPacks])
   const booster = choices.find(choice => choice.id === selectedBoosterId) || choices[0]
   const [openingView, setOpeningView] = useState<{ choices: BoosterDefinition[]; selectedId: string; quantity: number } | null>(null)
   const stageChoices = tearing && openingView ? openingView.choices : choices
@@ -159,6 +164,7 @@ export function BoostersPage() {
           <span className="booster-stock-count"><strong>{stock.freePackStock}</strong> / {FREE_PACK_CAPACITY}</span>
         </div>}
         {reserve > 0 && <span className="purchased-pack-reserve stock-pill" aria-label={`${reserve} boosters achetés`}>+ {reserve}</span>}
+        {stageBooster.access.type === 'shop' && reserve === 0 && <span className="purchased-pack-reserve stock-pill">0 en stock</span>}
         {stageBooster.access.type === 'free' && stock.nextFreePackAt !== null && <><span className="stock-separator" aria-hidden="true" /><RechargeClock at={stock.nextFreePackAt} /></>}
       </div></div>
     </div> : <EmptyState icon={<PackageOpen size={25} />} title="Aucun booster disponible." action={<Link to="/boutique" className="secondary-button">Boutique <ArrowRight size={14} /></Link>}>Vos prochains paquets apparaîtront ici.</EmptyState>}

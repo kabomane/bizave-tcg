@@ -1,6 +1,7 @@
 import { rollFragmentReward, SALES_CLOSE_MS } from '../game/weeklyShop'
 import { cards } from '../data/cards'
 import { christmasBooster, christmasCards } from '../data/christmas'
+import { EVENT_ROTATION_AT, HUNGER_GAMES_BOOSTER_ID } from '../data/events'
 import { createDailyShop, dailyDefinition, dailyPeriod, validDailyShop } from '../game/dailyShop'
 import { drawPack, uuid } from '../game/engine'
 import type { OpenRecord } from '../game/types'
@@ -10,17 +11,26 @@ import { assertAccountActive } from './accountGuard'
 import { db, type BizaveDatabase } from './database'
 import { discover } from './discoveries'
 
-/** Only current exists. Replacing it expires unopened stock, never pending results. */
 export async function settleDailyShop(database: BizaveDatabase, now: number, create = false) {
   const current = await database.dailyShop.get('current')
   if (!current && !create) return undefined
   if (current && current.dayStart === dailyPeriod(now).dayStart && validDailyShop(current, cards)) return current
-  const next = createDailyShop(cards, now, undefined, await readSettings(database))
+  // Move the last day's unopened Hunger Games lots to the regular reserve at the event cutoff.
+  if (current && now >= EVENT_ROTATION_AT && current.dayStart < EVENT_ROTATION_AT && current.renewAt >= EVENT_ROTATION_AT && validDailyShop(current, cards, { allowForeignPeriod: true })) {
+    const boosterId = HUNGER_GAMES_BOOSTER_ID
+    const remaining = [current.bundle, ...(current.priorBundles ?? [])].reduce((total, bundle) => total + (bundle.boosterId === boosterId ? bundle.owned : 0), 0)
+    if (remaining > 0) {
+      const quantity = (await database.boosterStock.get(boosterId))?.quantity ?? 0
+      if (!Number.isSafeInteger(quantity) || quantity < 0 || !Number.isSafeInteger(quantity + remaining)) throw new Error('Le stock de ce booster est incohérent.')
+      await database.boosterStock.put({ boosterId, quantity: quantity + remaining, updatedAt: now })
+    }
+  }
+  const next = createDailyShop(cards, now)
   await database.dailyShop.put(next)
   return next
 }
 export async function refreshDailyShop(database = db, now = Date.now()) {
-  return database.transaction('rw', [database.player, database.dailyShop, database.accountState, database.preferences], async () => {
+  return database.transaction('rw', [database.player, database.dailyShop, database.accountState, database.boosterStock], async () => {
     await assertAccountActive(database)
     const player = await database.player.get('local')
     if (!player) throw new Error('La sauvegarde locale est indisponible.')
@@ -53,6 +63,7 @@ export async function buyDailyBundle(dayStart: number, database = db, now = Date
   return database.transaction('rw', [database.player, database.dailyShop, database.accountState, database.preferences], async () => {
     const { player, shop, time } = await readActiveDailyShop(database, dayStart, now)
     if ((shop.rerollCount ?? 0) !== expectedRerollCount) throw new Error('La boutique du jour a été renouvelée. Actualisez les offres.')
+    if (shop.bundle.boosterId === HUNGER_GAMES_BOOSTER_ID && time >= EVENT_ROTATION_AT) throw new Error('Les ventes de Hunger Games sont terminées.')
     if (time >= shop.renewAt - SALES_CLOSE_MS) throw new Error('Les ventes du lot sont fermées avant le renouvellement.')
     if (shop.bundle.purchased) throw new Error('Ce lot a déjà été acheté.')
     const cost = fragmentPurchaseCost(shop.bundle.price, await readSettings(database))

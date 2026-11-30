@@ -1,18 +1,48 @@
 import { expect, test } from '@playwright/test'
 
-test('Hunger Games est disponible, Nouvel An reste masqué et Anima Isekai affiche 220 cartes', async ({ page }) => {
-  await page.goto('/boutique')
-  await expect(page.getByRole('button', { name: 'Acheter Anima Isekai pour 50 fragments', exact: true })).toBeVisible()
-  await expect(page.locator('.permanent-grid [data-booster="anima-isekai"]')).toHaveAttribute('aria-label', 'Booster Anima Isekai, 220 cartes')
-  await expect(page.getByRole('button', { name: 'Acheter Hunger Games pour 30 fragments', exact: true })).toBeVisible()
-  await expect(page.getByRole('region', { name: 'Événement Hunger Games', exact: true }).getByRole('heading')).toHaveText('Événement Hunger Games · Jusqu’au 30 novembre à 00h')
-  await expect(page.getByRole('button', { name: /Acheter Nouvel An/ })).toHaveCount(0)
-})
+for (const [timezoneId, midnight] of [['Europe/Paris', '2026-11-30T23:00:00Z'], ['America/Toronto', '2026-12-01T05:00:00Z']] as const) {
+  test.describe(timezoneId, () => {
+    test.use({ timezoneId })
+    test('bascule la boutique à minuit et affiche le booster événement en troisième', async ({ page }) => {
+      const cutoff = Date.parse(midnight)
+      await page.clock.install({ time: cutoff - 60_000 })
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await page.goto('/boutique')
+      await expect(page.getByRole('button', { name: 'Acheter Anima Isekai pour 50 fragments', exact: true })).toBeVisible()
+      await expect(page.locator('.permanent-grid [data-booster="anima-isekai"]')).toHaveAttribute('aria-label', 'Booster Anima Isekai, 220 cartes')
+      const hungerGames = page.getByRole('button', { name: 'Acheter Hunger Games pour 30 fragments', exact: true })
+      const christmas = page.getByRole('button', { name: 'Acheter merry xmas pour 15 fragments', exact: true })
+      await page.clock.pauseAt(cutoff - 1)
+      await expect(hungerGames).toBeVisible()
+      await expect(page.getByRole('region', { name: 'Événement Hunger Games', exact: true }).getByRole('heading')).toHaveText('Événement Hunger Games · Jusqu’au 30 novembre à 23h59')
+      await expect(christmas).toHaveCount(0)
+      await page.clock.runFor(1)
+      await expect(hungerGames).toHaveCount(0)
+      await expect(christmas).toBeVisible()
+      await expect(page.getByRole('button', { name: /Acheter Nouvel An/ })).toHaveCount(0)
+      await page.clock.resume()
+      await page.getByRole('link', { name: 'Vos boosters', exact: true }).click()
+      const track = page.locator('.phantom-home .booster-carousel-track')
+      await expect(track.locator('.booster-carousel-slide').nth(2).locator('[data-booster]')).toHaveAttribute('data-booster', 'christmas-gift')
+      const next = page.getByRole('button', { name: 'Booster suivant', exact: true })
+      await next.click()
+      await expect(page.getByRole('button', { name: 'Ouvrir le booster Anima Isekai', exact: true })).toBeEnabled()
+      await next.click()
+      await expect(page.getByRole('button', { name: 'Ouvrir le booster merry xmas', exact: true })).toBeDisabled()
+      await expect(page.getByText('0 en stock', { exact: true })).toBeVisible()
+      await page.getByRole('button', { name: 'Taux de drop', exact: true }).click()
+      const rates = page.getByRole('dialog', { name: 'Taux de drop', exact: true })
+      await expect(rates.locator('.booster-carousel-slide[aria-hidden="false"] dd')).toHaveText(['30 %', '25 %', '20 %', '15 %', '10 %'])
+    })
+  })
+}
 
 for (const [id, title, width] of [['hunger-games-2026', 'Hunger Games', 1440], ['new-year-2027', 'Nouvel An', 390]] as const) {
   test(`${title} : un bloc, une carte, reprise et collection permanente`, async ({ page }) => {
+    test.setTimeout(75_000)
     const errors: string[] = []
     page.on('pageerror', error => errors.push(error.message))
+    await page.clock.setFixedTime(new Date('2026-11-30T12:00:00'))
     await page.setViewportSize({ width, height: 900 })
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.goto('/boutique')
@@ -25,8 +55,9 @@ for (const [id, title, width] of [['hunger-games-2026', 'Hunger Games', 1440], [
     }, { id })
     await page.getByRole('button', { name: `Acheter ${title} pour 30 fragments`, exact: true }).click()
     await expect(page.getByRole('button', { name: `${title} ajouté`, exact: true })).toBeVisible()
-    await page.getByRole('link', { name: 'Vos boosters', exact: true }).click()
-    const pack = page.locator(`[data-booster="${id}"]`)
+    if (id === 'hunger-games-2026') await page.clock.setFixedTime(new Date('2026-12-01T00:00:00'))
+    await page.goto('/')
+    const pack = page.locator(`.phantom-home [data-booster="${id}"]`)
     await expect(pack).toHaveClass(/pack-bloc/)
     await expect(pack.locator('.pack-card-back')).toHaveCount(1)
     await page.emulateMedia({ reducedMotion: 'no-preference' })

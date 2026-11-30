@@ -40,8 +40,8 @@ Les cartes acquises, les boosters payés non ouverts et les ouvertures inachevé
 
 ## Événement de Noël
 
-Le booster **merry xmas** est préparé mais masqué en production. Son activation sera publiée séparément. En développement, **Options → Développement** propose **Événement toujours actif** et **Fragments illimités** pour le tester localement.
+Le booster **merry xmas** est mis en vente le 1er décembre 2026 à 00 h, dans le fuseau de l’appareil. En développement, **Options → Développement** propose **Événement toujours actif** et **Fragments illimités** pour le tester localement.
 
-Quand l’événement est actif, le booster apparaît dans un groupe Événement de Noël, sous la grille permanente. Il coûte 30 fragments, sans limite d’achat. Chaque ouverture révèle une seule carte événementielle, mate et classique. Elle disparaît à la fermeture du récapitulatif et ne rejoint pas la collection.
+Le booster apparaît dans le groupe Événement de Noël, sous la grille permanente. Il coûte 15 fragments, sans limite d’achat. Chaque ouverture révèle une carte temporaire, mate et classique, avec 30 % de chances de tirer une commune, 25 % une peu commune, 20 % une rare, 15 % une épique et 10 % une légendaire. La carte disparaît à la fermeture du récapitulatif.
 
 Les cartes proposées à l’unité indiquent leur possession par le point de carrousel : blanc si la variante exacte (finition et illustration comprises) est détenue, doré avec reflet discret sinon. Seuls les exemplaires actuellement `owned` sont comptés. Une offre seule affiche un point, sans flèches ni défilement.

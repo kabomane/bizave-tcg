@@ -6,6 +6,8 @@ import { db } from './storage/database'
 import { readGameState } from './storage/gameState'
 import { refreshRecharge } from './storage/services'
 import { GameContext } from './components/useGame'
+import { useDeadlineReached } from './components/useNow'
+import { EVENT_ROTATION_AT } from './data/events'
 import { CardSvgDefinitions } from './components/CollectibleCard'
 import { errorText } from './components/format'
 import { BoostersPage } from './pages/BoostersPage'
@@ -46,6 +48,8 @@ function ActiveApp() {
   const headerIdentity = useLiveQuery(() => optionsView ? db.identity.get('local') : undefined, [optionsView])
   useEffect(() => { window.scrollTo(0, 0) }, [pathname])
   const state = useLiveQuery(() => readGameState())
+  const daily = state?.dailyShop
+  const eventCutoffReached = useDeadlineReached(daily && daily.dayStart < EVENT_ROTATION_AT && daily.renewAt >= EVENT_ROTATION_AT ? EVENT_ROTATION_AT : undefined, state?.player.maxObservedClockAt ?? 0)
   const [toast, setToast] = useState('')
   const [compactNav, setCompactNav] = useState(false)
   useEffect(() => {
@@ -71,6 +75,9 @@ function ActiveApp() {
     const timer = setTimeout(() => { refreshRecharge().catch(e => setToast(errorText(e))) }, Math.max(0, Math.min(2_147_483_647, nextFreePackAt - Date.now() + 250)))
     return () => clearTimeout(timer)
   }, [nextFreePackAt])
+  useEffect(() => {
+    if (eventCutoffReached) refreshRecharge().catch(e => setToast(errorText(e)))
+  }, [eventCutoffReached])
   useEffect(() => { if (!toast) return; const timer = setTimeout(() => setToast(''), 5000); return () => clearTimeout(timer) }, [toast])
   if (!state) return <div className="boot-screen"><span className="brand-glyph">b.</span></div>
   const nav = [
