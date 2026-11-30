@@ -1,5 +1,9 @@
 # Historique des versions
 
+## bizave-tcg.v1.6.4 — 30 novembre 2026
+
+- Neige du 1er au 31 décembre et feux d’artifice du 1er au 3 janvier inclus, en heure locale. Les effets respectent le réglage de réduction des animations.
+
 ## bizave-tcg.v1.6.3 — 28 novembre 2026
 
 - Annonce **13** avec un code cadeau pour un booster Legenda Completa.

@@ -1,6 +1,6 @@
-# bizave-tcg.v1.6.3
+# bizave-tcg.v1.6.4
 
-Version **bizave-tcg.v1.6.3** de **Bizave TCG**. Quatre boosters permanents : **Memory Frame**, 220 cartes, **Anima Isekai**, 220 cartes, **epico stellari**, 72 cartes partagées, et **rarity only**, 74 cartes rares. Le catalogue compte 454 modèles illustrés, dont 12 cartes événement permanentes et les promos Bizave TCG bêta (PR-001) et Merry Wifemas (PR-002).
+Version **bizave-tcg.v1.6.4** de **Bizave TCG**. Quatre boosters permanents : **Memory Frame**, 220 cartes, **Anima Isekai**, 220 cartes, **epico stellari**, 72 cartes partagées, et **rarity only**, 74 cartes rares. Le catalogue compte 454 modèles illustrés, dont 12 cartes événement permanentes et les promos Bizave TCG bêta (PR-001) et Merry Wifemas (PR-002).
 
 Jeu de collection privé et statique. React, Vite, TypeScript, Tailwind CSS v4, Dexie/IndexedDB. Aucun serveur applicatif, compte en ligne ou paiement.
 

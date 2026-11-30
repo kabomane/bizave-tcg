@@ -7,6 +7,7 @@ type ChangelogEntry = {
 
 // Curated history, newest first. Entries are supplied by the owner, not generated from Git.
 export const changelog: readonly ChangelogEntry[] = [
+  { id: 'v164', title: 'Version 1.6.4', detail: 'Neige en décembre et feux d’artifice du 1er au 3 janvier, selon l’heure locale et le réglage de réduction des animations.' },
   { id: 'v163', title: 'Version 1.6.3', detail: 'Les boutiques se renouvellent à l’heure locale. Nouveau bonus du jour et rééquilibrage du bonus hebdomadaire. Un booster legenda completa est offert dans l’annonce.' },
   { id: 'v162', title: 'Version 1.6.2', detail: 'Comparaison des collections amies : toutes les cartes, variantes en commun et manquantes. Retour en haut dans les collections amies et au second clic sur Atelier ou Amis. Affichage des collections mémorisées harmonisé. Mise à jour silencieuse.' },
   { id: 'v161', title: 'Version 1.6.1', detail: 'Codes de partage en Base62, correction des téléchargements .btcg et retour en haut au second clic sur Collection. Mise à jour silencieuse.' },

@@ -1,20 +1,17 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Check, ChevronDown } from 'lucide-react'
-import type { CollectionDisplay } from '../collection/preferences'
 
-const options = [
-  { value: 'latest', label: 'Dernière obtenue' },
-  { value: 'rarest', label: 'Plus rare' },
-  { value: 'leastRare', label: 'Moins rare' },
-] as const
+type Option<T> = { value: T; label: string }
 
-export function PileCoverSelect({ value, onChange }: { value: CollectionDisplay['pileCover']; onChange: (value: CollectionDisplay['pileCover']) => void }) {
+export function SettingsSelect<T extends string>({ id, label, options, value, onChange }: {
+  id: string; label: string; options: readonly Option<T>[]; value: T; onChange: (value: T) => void
+}) {
   const [open, setOpen] = useState(false)
-  const id = useId()
+  const menuId = useId()
   const root = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const entries = useRef<(HTMLButtonElement | null)[]>([])
-  const selected = options.findIndex(option => option.value === value)
+  const selected = Math.max(0, options.findIndex(option => option.value === value))
 
   useEffect(() => {
     if (!open) return
@@ -30,10 +27,10 @@ export function PileCoverSelect({ value, onChange }: { value: CollectionDisplay[
   function choose(index: number) { onChange(options[index].value); close() }
 
   return <div className="settings-custom-select" ref={root}>
-    <button ref={trigger} id="pile-cover" type="button" role="combobox" aria-label="Carte sur les piles" aria-haspopup="listbox" aria-expanded={open} aria-controls={id} onClick={() => setOpen(current => !current)} onKeyDown={event => {
+    <button ref={trigger} id={id} type="button" role="combobox" aria-label={label} aria-haspopup="listbox" aria-expanded={open} aria-controls={open ? menuId : undefined} onClick={() => setOpen(current => !current)} onKeyDown={event => {
       if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) { event.preventDefault(); setOpen(true) }
     }}><span>{options[selected].label}</span><ChevronDown size={15} aria-hidden="true" /></button>
-    {open && <div id={id} className="settings-select-menu" role="listbox" aria-label="Carte sur les piles" onKeyDown={event => {
+    {open && <div id={menuId} className="settings-select-menu" role="listbox" aria-label={label} onKeyDown={event => {
       const current = entries.current.indexOf(document.activeElement as HTMLButtonElement)
       if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close() }
       else if (event.key === 'Tab') close()

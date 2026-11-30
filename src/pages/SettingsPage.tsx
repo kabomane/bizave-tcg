@@ -2,6 +2,7 @@ import { Check, Download, FileUp, Trash2, Palette, Layers3, Send, Gift, Shield, 
 import { useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { DEV_CATALOG_ENABLED } from '../dev/catalogPreview'
+import { SeasonalPreviewSetting } from '../dev/SeasonalPreviewSetting'
 import { DEVELOPMENT_OPTIONS_ENABLED } from '../settings/development'
 import { ErrorNotice, Modal } from '../components/ui'
 import { errorText } from '../components/format'
@@ -14,8 +15,14 @@ import { deleteAccount, exportSave, importSave, readSaveFile } from '../storage/
 import type { PreparedSave } from '../storage/saveTransfer'
 import { GiftCodeForm } from '../components/GiftCodeForm'
 import { SettingsGroup } from '../components/SettingsGroup'
-import { PileCoverSelect } from '../components/PileCoverSelect'
+import { SettingsSelect } from '../components/SettingsSelect'
 import { acknowledgeUpdate, resetUpdateNotice, UPDATED_KEY } from '../settings/updateNotice'
+
+const pileCoverOptions = [
+  { value: 'latest', label: 'Dernière obtenue' },
+  { value: 'rarest', label: 'Plus rare' },
+  { value: 'leastRare', label: 'Moins rare' },
+] as const
 
 export function SettingsPage() {
   const settings = useSettings()
@@ -52,7 +59,7 @@ export function SettingsPage() {
     </SettingsGroup>
     <SettingsGroup id="collection" title="Collection" description="Piles, aperçu et partage" icon={<Layers3 size={20} />}>
       <div className="settings-dev"><div><h3>Collection en mémoire</h3><p className="settings-note" id="collection-memory-help">Conserver sur cet appareil les collections signées de vos amis pour les consulter plus tard.</p></div><button type="button" className="setting-switch" role="switch" aria-checked={settings.rememberCollections} aria-label="Collection en mémoire" aria-describedby="collection-memory-help" onClick={() => void toggleCollectionMemory()}><span /></button></div>
-      <div className="settings-preference-block"><div className="settings-preference-row"><label className="settings-preference-label" htmlFor="pile-cover">Carte sur les piles</label><PileCoverSelect value={settings.collectionDisplay.pileCover} onChange={pileCover => change({ collectionDisplay: { ...settings.collectionDisplay, pileCover } })} /></div></div>
+      <div className="settings-preference-block"><div className="settings-preference-row"><label className="settings-preference-label" htmlFor="pile-cover">Carte sur les piles</label><SettingsSelect id="pile-cover" label="Carte sur les piles" options={pileCoverOptions} value={settings.collectionDisplay.pileCover} onChange={pileCover => change({ collectionDisplay: { ...settings.collectionDisplay, pileCover } })} /></div></div>
       <div className="settings-preference-block"><div className="settings-preference-row"><span className="settings-preference-label">Barre d’actions</span><div className="settings-segmented" role="group" aria-label="Barre d’actions">{([{ id: 'four', label: '4 actions' }, { id: 'two', label: '2 actions' }] as const).map(({ id, label }) => <button type="button" key={id} aria-pressed={settings.actionBar === id} onClick={() => change({ actionBar: id })}>{label}</button>)}</div></div><p className="settings-note">2 actions : Favori et Partager passent en haut de l’aperçu.</p></div>
       <div className="settings-preference-block"><div className="settings-preference-row"><span className="settings-preference-label">Image de partage</span><div className="settings-segmented" role="group" aria-label="Image de partage">{([{ id: 'story', label: 'Story' }, { id: 'card', label: 'Carte' }] as const).map(({ id, label }) => <button type="button" key={id} aria-pressed={settings.shareFormat === id} onClick={() => change({ shareFormat: id })}>{label}</button>)}</div></div><p className="settings-note">Story : format vertical pour les réseaux. Carte : la carte seule, fond transparent.</p></div>
     </SettingsGroup>
@@ -77,6 +84,7 @@ export function SettingsPage() {
           <div><h3>Événement toujours actif</h3><p className="settings-note" id="always-active-event-description">Afficher les boosters de Noël, Hunger Games et du Nouvel An dans la boutique pour les tester.</p></div>
           <button type="button" className="setting-switch" role="switch" aria-checked={settings.devEventAlwaysActive} aria-label="Événement toujours actif" aria-describedby="always-active-event-description" onClick={() => change({ devEventAlwaysActive: !settings.devEventAlwaysActive })}><span /></button>
         </div>
+        <SeasonalPreviewSetting />
       </>}
     </SettingsGroup>}
     <ErrorNotice error={error} />

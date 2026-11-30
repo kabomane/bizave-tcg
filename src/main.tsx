@@ -16,6 +16,8 @@ import './styles/card-typography.css'
 import './styles/card-viewer.css'
 import './styles/settings.css'
 
+import.meta.glob('./seasonal/themes/*.ts', { eager: true })
+
 const root = createRoot(document.getElementById('root')!)
 
 function renderGame(updateRequired: boolean) {
