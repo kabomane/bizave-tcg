@@ -85,8 +85,8 @@ defineSeason({
   end: { month: 12, day: 31, hour: 23, minute: 59 },   // ← GARDE-FOU : fin
   create: (width, height) => ({
     // petits, lents, derrière le contenu
-    back: layer(flakes(34, 6, 11, 22, width, height), 0.55),
+    back: layer(flakes(5, 6, 11, 22, width, height), 0.55),
     // gros, rapides, devant
-    front: layer(flakes(10, 14, 22, 50, width, height), 0.85),
+    front: layer(flakes(5, 14, 22, 50, width, height), 0.85),
   }),
 })
