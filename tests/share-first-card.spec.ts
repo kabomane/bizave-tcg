@@ -17,7 +17,7 @@ for (const pile of [false, true]) test(`Premier partage à froid : illustration 
   await page.evaluate(async pile => {
     const path = '/src/storage/database.ts', settings = '/src/settings/useSettings.ts'
     const { db } = await import(path), { updateSettings } = await import(settings)
-    updateSettings({ collectionDisplay: { groupBy: pile ? 'card' : 'none', duplicates: 'hide', sort: 'rarity', direction: 'asc' } })
+    await updateSettings({ collectionDisplay: { groupBy: pile ? 'card' : 'none', duplicates: 'hide', sort: 'rarity', direction: 'asc' } })
     await db.drops.bulkAdd((pile ? ['normal', 'glossy'] : ['normal']).map((finish, i) => ({ dropId: `first-${i}`, cardId: 'bb-eli', finish, artVariant: 'standard', status: 'owned', acquiredAt: i + 1, updatedAt: i + 1 })))
   }, pile)
   await page.reload(); await page.locator('.collection-grid .card').click()

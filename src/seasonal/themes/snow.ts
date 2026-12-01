@@ -1,92 +1,88 @@
-// Neige : flocons à six branches qui tombent en tournant, sur les deux calques.
-import { defineSeason, type Frame, type Palette } from '../engine'
+// Deux motifs de flocons sur les calques saisonniers, animés par des transformations CSS.
+import { defineSeason } from '../engine'
+import './snow.css'
 
-const COLORS: Record<Palette, string> = {
-  light: '140,155,178', // gris-bleu : le blanc serait invisible sur le parchemin #f3f1eb
-  dark: '239,237,230',  // --ink du thème sombre (#efede6)
+const masks = [
+  'M0 -12L-8 -19M0 -12L8 -19M0 -20L-5 -25M0 -20L5 -25',
+  'M0 -15L-10 -23M0 -15L10 -23',
+].map(branch => {
+  const arms = Array.from({ length: 6 }, (_, index) =>
+    `<path transform="rotate(${index * 60})" d="M0 0V-28${branch}"/>`).join('')
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><g transform="translate(32 32)" fill="none" stroke="white" stroke-width="4.5" stroke-linecap="round">${arms}</g></svg>`
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`
+})
+
+function placeFlake(fall: HTMLElement) {
+  fall.style.setProperty('--snow-x', `${Math.random() * 100}%`)
 }
 
-type Variant = 0 | 1
-type Flake = {
-  x: number; y: number; size: number; vy: number
-  drift: number; phase: number; rot: number; vr: number; variant: Variant
-}
+function createFlake(minSize: number, maxSize: number, speed: number) {
+  const fall = document.createElement('div')
+  const sway = document.createElement('div')
+  const flake = document.createElement('div')
+  const size = minSize + Math.random() * (maxSize - minSize)
+  const velocity = speed * (0.6 + Math.random() * 0.8)
+  const progress = Math.random()
+  const drift = 0.3 + Math.random() * 0.7
+  const swayTime = 2 * Math.PI / drift
+  const spin = (Math.random() - 0.5) * 1.2
 
-const sprites = new Map<string, HTMLCanvasElement>()
-
-// Chaque forme est dessinée une seule fois puis réutilisée (léger sur mobile).
-function sprite(palette: Palette, variant: Variant) {
-  const key = palette + variant
-  const cached = sprites.get(key)
-  if (cached) return cached
-  const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = 64
-  const c = canvas.getContext('2d')!
-  c.translate(32, 32)
-  c.strokeStyle = `rgb(${COLORS[palette]})`
-  c.lineWidth = 4.5
-  c.lineCap = 'round'
-  for (let i = 0; i < 6; i++) {
-    c.save()
-    c.rotate(i * Math.PI / 3)
-    c.beginPath()
-    c.moveTo(0, 0); c.lineTo(0, -28)
-    if (variant === 0) {
-      c.moveTo(0, -12); c.lineTo(-8, -19); c.moveTo(0, -12); c.lineTo(8, -19)
-      c.moveTo(0, -20); c.lineTo(-5, -25); c.moveTo(0, -20); c.lineTo(5, -25)
-    } else {
-      c.moveTo(0, -15); c.lineTo(-10, -23); c.moveTo(0, -15); c.lineTo(10, -23)
-    }
-    c.stroke()
-    c.restore()
+  fall.className = 'snow-fall'
+  sway.className = 'snow-sway'
+  flake.className = 'snow-flake'
+  placeFlake(fall)
+  fall.style.setProperty('--snow-size', `${size}px`)
+  sway.style.setProperty('--snow-sway', `${18 / drift}px`)
+  sway.style.setProperty('--snow-sway-time', `${swayTime}s`)
+  sway.style.setProperty('--snow-sway-delay', `${-Math.random() * swayTime}s`)
+  flake.style.setProperty('--snow-mask', masks[Math.random() < 0.5 ? 0 : 1])
+  if (spin !== 0) {
+    const spinTime = 2 * Math.PI / Math.abs(spin)
+    flake.style.setProperty('--snow-spin', `${Math.sign(spin)}turn`)
+    flake.style.setProperty('--snow-spin-time', `${spinTime}s`)
+    flake.style.setProperty('--snow-spin-delay', `${-Math.random() * spinTime}s`)
   }
-  sprites.set(key, canvas)
-  return canvas
-}
+  sway.append(flake)
+  fall.append(sway)
 
-function flakes(count: number, minSize: number, maxSize: number, speed: number, width: number, height: number): Flake[] {
-  return Array.from({ length: count }, () => ({
-    x: Math.random() * width,
-    y: Math.random() * height,
-    size: minSize + Math.random() * (maxSize - minSize),
-    vy: speed * (0.6 + Math.random() * 0.8),
-    drift: 0.3 + Math.random() * 0.7,
-    phase: Math.random() * Math.PI * 2,
-    rot: Math.random() * Math.PI,
-    vr: (Math.random() - 0.5) * 1.2,
-    variant: Math.random() < 0.5 ? 0 : 1,
-  }))
-}
-
-function layer(list: Flake[], alpha: number) {
-  return ({ ctx, width, height, dt, time, palette }: Frame) => {
-    ctx.globalAlpha = alpha
-    for (const f of list) {
-      f.y += f.vy * dt
-      f.x += Math.sin(time * f.drift + f.phase) * 18 * dt
-      f.rot += f.vr * dt
-      const half = f.size / 2
-      if (f.y > height + half) { f.y = -half; f.x = Math.random() * width }
-      if (f.x > width + half) f.x = -half
-      else if (f.x < -half) f.x = width + half
-      ctx.save()
-      ctx.translate(f.x, f.y)
-      ctx.rotate(f.rot)
-      ctx.drawImage(sprite(palette, f.variant), -half, -half, f.size, f.size)
-      ctx.restore()
-    }
+  function resize(height: number) {
+    const travel = height + size
+    const duration = travel / velocity
+    fall.style.setProperty('--snow-travel', `${travel}px`)
+    fall.style.setProperty('--snow-fall-time', `${duration}s`)
+    fall.style.setProperty('--snow-fall-delay', `${-progress * duration}s`)
   }
+  return { fall, resize }
+}
+
+function mountFlakes(layer: HTMLElement, minSize: number, maxSize: number, speed: number) {
+  const flakes = Array.from({ length: 5 }, () => createFlake(minSize, maxSize, speed))
+  const resize = (height: number) => { for (const flake of flakes) flake.resize(height) }
+  resize(layer.clientHeight)
+  layer.append(...flakes.map(flake => flake.fall))
+
+  const observer = new ResizeObserver(([entry]) => resize(entry.contentRect.height))
+  observer.observe(layer)
+  const reposition = (event: AnimationEvent) => {
+    if (event.animationName === 'snowFall' && event.target instanceof HTMLElement) placeFlake(event.target)
+  }
+  layer.addEventListener('animationiteration', reposition)
+  return () => { observer.disconnect(); layer.removeEventListener('animationiteration', reposition) }
 }
 
 defineSeason({
   id: 'neige',
   label: 'Neige',
-  start: { month: 12, day: 1 },                        // ← GARDE-FOU : début
-  end: { month: 12, day: 31, hour: 23, minute: 59 },   // ← GARDE-FOU : fin
-  create: (width, height) => ({
-    // petits, lents, derrière le contenu
-    back: layer(flakes(5, 6, 11, 22, width, height), 0.55),
-    // gros, rapides, devant
-    front: layer(flakes(5, 14, 22, 50, width, height), 0.85),
-  }),
+  start: { month: 12, day: 1 },
+  end: { month: 12, day: 31, hour: 23, minute: 59 },
+  create: () => {
+    let disposeBack: (() => void) | undefined, disposeFront: (() => void) | undefined
+    return {
+      mount: ({ back, front }) => {
+        disposeBack = mountFlakes(back, 6, 11, 22)
+        disposeFront = mountFlakes(front, 14, 22, 50)
+      },
+      dispose: () => { disposeBack?.(); disposeFront?.() },
+    }
+  },
 })

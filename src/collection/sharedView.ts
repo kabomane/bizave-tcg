@@ -2,7 +2,6 @@ import { variantKey } from '../game/engine'
 import type { SharedVariant } from './collectionSnapshot'
 import type { CollectionDisplay } from './preferences'
 import { collectionLayout } from './view'
-export { cardFragmentValue as sharedValue, compareRarity as compareSharedRarity } from './view'
 
 export type SharedDisplay = Pick<CollectionDisplay, 'sort' | 'direction' | 'groupBy'> & Partial<Pick<CollectionDisplay, 'pileCover'>>
 export function sharedCollectionView(variants: readonly SharedVariant[], display: SharedDisplay) {

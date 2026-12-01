@@ -13,6 +13,7 @@ async function fixture() {
   for (const dir of ['src/data', 'illustrations/originals', 'public/assets/cards/test']) mkdirSync(join(root, dir), { recursive: true })
   const catalogue = [{ id: 'test', title: 'Test', rarity: 'common', collectionId: 'test', description: 'Texte conservé', artwork: { standard: '/assets/cards/test/standard.svg', fullArt: '/assets/cards/test/full-art.svg' }, artworkPosition: { standard: 'center top' } }]
   writeFileSync(join(root, 'src/data/catalogue.json'), JSON.stringify(catalogue, null, 2) + '\n')
+  writeFileSync(join(root, 'src/data/christmas-cards.json'), '[]\n')
   for (const file of ['standard.svg', 'full-art.svg']) writeFileSync(join(root, 'public/assets/cards/test', file), '<svg/>')
   await sharp({ create: { width: 12, height: 12, channels: 3, background: '#ca3388' } }).png().toFile(join(root, 'illustrations/originals/test.png'))
   return { root, catalogue }
@@ -41,9 +42,19 @@ it('convertit, avertit, préserve les originaux et les autres champs, puis reste
   expect(file).toContain(`illustration.${fingerprint(bytes).slice(0, 10)}.webp`)
   expect(metadata).toMatchObject({ width: 900, height: 1200, format: 'webp', space: 'srgb' })
   expect(readFileSync(join(root, 'illustrations/originals/test.png'))).toEqual(original)
-  expect(readdirSync(join(root, 'public/assets/cards/test'))).toHaveLength(1)
   const mtime = statSync(file).mtimeMs, json = readFileSync(join(root, 'src/data/catalogue.json'))
+  const manifest = join(root, 'src/data/illustration-thumbnails.json')
+  const thumbnailUrl = JSON.parse(readFileSync(manifest, 'utf8'))[updated[0].artwork.standard]
+  const thumbnailFile = join(root, 'public', thumbnailUrl.slice(1)), thumbnail = readFileSync(thumbnailFile)
+  expect(thumbnailUrl).toContain(`thumb.${fingerprint(thumbnail).slice(0, 10)}.webp`)
+  expect(await sharp(thumbnail).metadata()).toMatchObject({ width: 450, height: 600, format: 'webp' })
+  expect(readdirSync(join(root, 'public/assets/cards/test'))).toHaveLength(2)
+  const thumbnailMtime = statSync(thumbnailFile).mtimeMs, thumbnailJson = readFileSync(manifest)
+  writeFileSync(join(root, 'public/assets/cards/test', 'thumb.0000000000.webp'), 'obsolete')
   execFileSync(process.execPath, [script], { cwd: root, stdio: 'pipe' })
   expect(statSync(file).mtimeMs).toBe(mtime)
+  expect(statSync(thumbnailFile).mtimeMs).toBe(thumbnailMtime)
+  expect(readdirSync(join(root, 'public/assets/cards/test'))).toHaveLength(2)
   expect(readFileSync(join(root, 'src/data/catalogue.json'))).toEqual(json)
+  expect(readFileSync(manifest)).toEqual(thumbnailJson)
 }, 15000)

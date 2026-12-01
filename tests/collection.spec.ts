@@ -29,6 +29,7 @@ test('tri de rareté et compteur des exemplaires filtrés, même en piles', asyn
   const display = page.getByRole('dialog', { name: 'Affichage' })
   await expect(count).toHaveText('7')
   await expect(cards).toHaveCount(6)
+  await expect.poll(() => cards.first().locator('.custom-art').evaluate(image => (image as HTMLImageElement).currentSrc)).toMatch(/\/thumb\.[a-f0-9]{10}\.webp$/)
   await page.getByRole('button', { name: 'Affichage', exact: true }).click()
   await display.getByRole('button', { name: 'Rareté', exact: true }).click()
   await expect(display.getByRole('button', { name: 'Plus rare', exact: true })).toHaveAttribute('aria-pressed', 'true')
@@ -122,11 +123,14 @@ test('valeur par exemplaire, piles, préférences et panneau mobile', async ({ p
 })
 
 test('filtre multi-booster avec cartes partagées et menus mobiles', async ({ page }) => {
-  // This extra edition exists only in this isolated browser response, never in production data.
+  // Fix both pools in this browser so catalogue additions cannot change the overlap.
   await page.route('**/src/data/boosters.ts*', async route => {
     const response = await route.fetch()
     const body = await response.text()
-    await route.fulfill({ response, body: body + '\nboosters.push({ ...boosters[0], id: "test-edition", title: "Édition test", order: 1, sources: [{ type: "cards", cardIds: ["t-classique", "t-voyageur", "t-etudiant", "nana-diff", "t-risitas"] }] });\n' })
+    await route.fulfill({ response, body: body + `
+      boosters[0].sources = [{ type: "cards", cardIds: ["op-thomas", "t-voyageur", "t-etudiant", "nana-diff", "t-risitas"] }];
+      boosters.push({ ...boosters[0], id: "test-edition", title: "Édition test", order: 1, sources: [{ type: "cards", cardIds: ["t-classique", "t-voyageur", "t-etudiant", "nana-diff", "t-risitas"] }] });
+    ` })
   })
   await previewCatalogue(page)
   await expect(page.locator('.collection-filters .filter-trigger')).toHaveCount(3)
@@ -140,11 +144,11 @@ test('filtre multi-booster avec cartes partagées et menus mobiles', async ({ pa
   await page.getByRole('button', { name: /^Boosters/ }).click()
   await page.getByRole('menuitemcheckbox', { name: 'Memory Frame', exact: true }).click()
   await page.getByRole('menu').getByRole('menuitemcheckbox').first().press('Escape')
-  await expect(page.locator('.collection-grid > .collection-item')).toHaveCount(966)
+  await expect(page.locator('.collection-grid > .collection-item')).toHaveCount(36)
   await page.getByRole('button', { name: /^Finitions/ }).click()
   await page.getByRole('menuitemcheckbox', { name: 'Full Art', exact: true }).click()
   await page.getByRole('menu').getByRole('menuitemcheckbox').first().press('Escape')
-  await expect(page.locator('.collection-grid > .collection-item')).toHaveCount(483)
+  await expect(page.locator('.collection-grid > .collection-item')).toHaveCount(18)
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 844 })
     for (const name of ['Boosters', 'Rareté', 'Finitions']) {

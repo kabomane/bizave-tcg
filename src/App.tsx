@@ -1,9 +1,9 @@
-import { lazy, Suspense, useEffect, useState, type MouseEvent } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState, type MouseEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Gem, Layers3, PackageOpen, Recycle, Store, Users, X } from 'lucide-react'
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { db } from './storage/database'
-import { readGameState } from './storage/gameState'
+import { readActiveDrops, readGameState } from './storage/gameState'
 import { refreshRecharge } from './storage/services'
 import { GameContext } from './components/useGame'
 import { useDeadlineReached } from './components/useNow'
@@ -48,6 +48,8 @@ function ActiveApp() {
   const headerIdentity = useLiveQuery(() => optionsView ? db.identity.get('local') : undefined, [optionsView])
   useEffect(() => { window.scrollTo(0, 0) }, [pathname])
   const state = useLiveQuery(() => readGameState())
+  const drops = useLiveQuery(() => readActiveDrops())
+  const game = useMemo(() => state && drops ? { ...state, drops } : undefined, [state, drops])
   const daily = state?.dailyShop
   const eventCutoffReached = useDeadlineReached(daily && daily.dayStart < EVENT_ROTATION_AT && daily.renewAt >= EVENT_ROTATION_AT ? EVENT_ROTATION_AT : undefined, state?.player.maxObservedClockAt ?? 0)
   const [toast, setToast] = useState('')
@@ -79,7 +81,7 @@ function ActiveApp() {
     if (eventCutoffReached) refreshRecharge().catch(e => setToast(errorText(e)))
   }, [eventCutoffReached])
   useEffect(() => { if (!toast) return; const timer = setTimeout(() => setToast(''), 5000); return () => clearTimeout(timer) }, [toast])
-  if (!state) return <div className="boot-screen"><span className="brand-glyph">b.</span></div>
+  if (!game) return <div className="boot-screen"><span className="brand-glyph">b.</span></div>
   const nav = [
     pathname === '/'
       ? { to: '/boutique', label: 'Boutique', icon: <Store size={19} /> }
@@ -94,10 +96,10 @@ function ActiveApp() {
     event.preventDefault()
     window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
   }
-  return <GameContext.Provider value={state}><CardSvgDefinitions /><div className="app-shell">
+  return <GameContext.Provider value={game}><CardSvgDefinitions /><div className="app-shell">
     <header className="site-header"><Link to="/parametres" className="brand" aria-label={optionsView ? 'Option TCG, paramètres' : 'Bizave TCG, paramètres'}>{optionsView ? 'option' : 'bizave'}<span>TCG</span><i /></Link>
       <nav className="desktop-nav" aria-label="Navigation principale">{nav.map(item => <Link key={item.to} to={item.to} onClick={event => revisitSection(event, item.to)} className={currentSection(item.to) ? 'active' : undefined} aria-current={pathname === item.to ? 'page' : undefined}>{item.label}</Link>)}</nav>
-      <div className="header-actions"><>{optionsView ? <span className="header-player-id" aria-label={`ID joueur : ${headerIdentity?.playerUuid ?? 'Chargement…'}`}><small>ID</small><strong data-testid="player-id">{headerIdentity?.playerUuid ?? '…'}</strong></span> : <Link to="/fragments" className={`fragment-wallet ${pathname === '/fragments' ? 'active' : ''}`} aria-current={pathname === '/fragments' ? 'page' : undefined} aria-label={unlimitedFragments ? 'Fragments illimités' : `${state.player.fragments} fragments`} title="Fragments"><Gem size={16} /><strong>{unlimitedFragments ? '∞' : state.player.fragments}</strong></Link>}</></div>
+      <div className="header-actions"><>{optionsView ? <span className="header-player-id" aria-label={`ID joueur : ${headerIdentity?.playerUuid ?? 'Chargement…'}`}><small>ID</small><strong data-testid="player-id">{headerIdentity?.playerUuid ?? '…'}</strong></span> : <Link to="/fragments" className={`fragment-wallet ${pathname === '/fragments' ? 'active' : ''}`} aria-current={pathname === '/fragments' ? 'page' : undefined} aria-label={unlimitedFragments ? 'Fragments illimités' : `${game.player.fragments} fragments`} title="Fragments"><Gem size={16} /><strong>{unlimitedFragments ? '∞' : game.player.fragments}</strong></Link>}</></div>
     </header>
     <main className="main-content"><Suspense fallback={null}><Routes><Route path="/" element={<BoostersPage />} /><Route path="/mise-a-jour" element={<Navigate to="/" replace />} /><Route path="/boutique" element={<ShopPage />} /><Route path="/parametres" element={<SettingsPage />} /><Route path="/changelog" element={<ChangelogPage />} /><Route path="/collection" element={<CollectionPage />} /><Route path="/atelier" element={<AtelierPage />} /><Route path="/envoyer/:dropId" element={<SendCardPage />} /><Route path="/fragments" element={<FragmentsPage />} /><Route path="/echanges" element={<ExchangesPage />} /><Route path="*" element={<div className="empty-state"><h1>Page introuvable.</h1><Link to="/" className="primary-button">Retour</Link></div>} /></Routes></Suspense></main>
     <nav className={`mobile-nav${compactNav ? ' is-compact' : ''}`} aria-label="Navigation mobile">{nav.map(item => <Link key={item.to} to={item.to} onClick={event => revisitSection(event, item.to)} className={currentSection(item.to) ? 'active' : undefined} aria-current={pathname === item.to ? 'page' : undefined} aria-label={item.label}>{item.icon}<span>{item.label}</span></Link>)}</nav>

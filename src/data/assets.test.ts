@@ -3,16 +3,19 @@ import { existsSync, readdirSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import catalogue from './catalogue.json'
 import christmasCards from './christmas-cards.json'
+import thumbnails from './illustration-thumbnails.json'
 import order from './card-order.json'
 
 const directory = resolve('public/assets/cards')
 const illustratedCards = [...catalogue, ...christmasCards]
-const references = new Set(illustratedCards.flatMap(card => Object.values(card.artwork)))
+const sources = new Set(illustratedCards.flatMap(card => Object.values(card.artwork)))
+const references = new Set([...sources, ...Object.values(thumbnails)])
 const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap(entry => entry.isDirectory() ? walk(join(dir, entry.name)) : [join(dir, entry.name)])
 
 describe('assets publiés', () => {
-  it('résout les deux formats de toutes les cartes', () => {
+  it('résout les illustrations et les vignettes de toutes les cartes', () => {
     for (const url of references) expect(existsSync(resolve('public', url.slice(1))), url).toBe(true)
+    expect(Object.keys(thumbnails).sort()).toEqual([...sources].filter(url => url.endsWith('.webp')).sort())
   })
   it('ne conserve aucun dossier retiré du catalogue', () => {
     const ids = new Set(illustratedCards.map(card => card.id))

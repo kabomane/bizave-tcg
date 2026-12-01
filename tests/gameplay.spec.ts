@@ -28,7 +28,7 @@ test('boosters gratuits ; ouverture au clic, reprise et collection persistante',
   await expect(page.getByRole('heading', { name: 'La première vous attend.' })).toBeVisible()
   await expect(page.locator('.collection-grid .card')).toHaveCount(0)
   await page.goto('/')
-  await expect(page.locator('.pack-interaction')).toHaveCount(2)
+  await expect(page.locator('.booster-pack').filter({ hasText: /Memory Frame|Anima Isekai/ })).toHaveCount(2)
   const pack = page.locator('.booster-carousel-slide[aria-hidden="false"] .booster-pack')
   await expect(pack).toContainText('Memory Frame')
   await expect(pack).toContainText('220 cartes')

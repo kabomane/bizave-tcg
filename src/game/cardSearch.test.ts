@@ -1,19 +1,20 @@
 import { describe, expect, it } from 'vitest'
-import { matchesCardSearch } from './cardSearch'
+import { createCardSearch } from './cardSearch'
 
 describe('recherche de cartes', () => {
   const card = { title: 'Matthieu étudiant', description: 'Anglais au Québec' }
+  const matches = (query: string) => createCardSearch(query)(card)
   it('cherche dans le titre et la description, sans tenir compte des accents ou de la casse', () => {
-    expect(matchesCardSearch(card, 'ETUDIANT')).toBe(true)
-    expect(matchesCardSearch(card, 'quebec')).toBe(true)
-    expect(matchesCardSearch(card, 'matthieu anglais')).toBe(true)
+    expect(matches('ETUDIANT')).toBe(true)
+    expect(matches('quebec')).toBe(true)
+    expect(matches('matthieu anglais')).toBe(true)
   })
   it('accepte une recherche vide et normalise les espaces', () => {
-    expect(matchesCardSearch(card, '   ')).toBe(true)
-    expect(matchesCardSearch(card, ' Matthieu   Québec ')).toBe(true)
+    expect(matches('   ')).toBe(true)
+    expect(matches(' Matthieu   Québec ')).toBe(true)
   })
   it('exige que tous les termes soient présents', () => {
-    expect(matchesCardSearch(card, 'Matthieu Japon')).toBe(false)
-    expect(matchesCardSearch(card, 'inconnue')).toBe(false)
+    expect(matches('Matthieu Japon')).toBe(false)
+    expect(matches('inconnue')).toBe(false)
   })
 })

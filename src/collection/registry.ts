@@ -3,7 +3,7 @@ import { cardById } from '../data/cards'
 
 export const collectionRegistryVersion = registry.version
 export const numericCardIds = new Map(Object.entries(registry.cards))
-export const registeredCardIds = new Map([...numericCardIds].map(([id, number]) => [number, id]))
+const registeredCardIds = new Map([...numericCardIds].map(([id, number]) => [number, id]))
 export const collectionCardSlots = Math.max(...registeredCardIds.keys())
 
 export function registeredCard(number: number) {

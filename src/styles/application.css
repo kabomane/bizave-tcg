@@ -291,13 +291,6 @@ body:has(dialog[open]) .collection-grid .card-thumbnail .holo-preview-reflection
 .drop-rates-trigger:hover:not(:disabled) { color:var(--accent); }
 .drop-rates-trigger:disabled { color:color-mix(in srgb, var(--muted) 65%, var(--page)); opacity:1; }
 .recap-confirm { width:50%; max-width:480px; }
-.drop-rates { color:var(--muted); font-size:12px; }
-.drop-rates > p { margin:0 0 26px; line-height:1.6; }
-.drop-rates section + section { margin-top:24px; }
-.drop-rates h3 { font-size:12px; font-weight:600; color:var(--ink); margin:0 0 12px; }
-.drop-rates dl { margin:0; }
-.drop-rates dl > div { display:flex; justify-content:space-between; gap:20px; padding:8px 0; border-bottom:1px solid var(--soft-line); }
-.drop-rates dd { margin:0; color:var(--ink); font-variant-numeric:tabular-nums; }
 @media (max-width:599px) {
   .drop-rates-trigger { font-size:9px; }
   /* 16px prevents focus auto-zoom while retaining user pinch zoom. */

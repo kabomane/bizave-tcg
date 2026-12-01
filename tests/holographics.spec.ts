@@ -58,12 +58,24 @@ test('111 cartes : longs défilements, piles holo et retours au détail sans acc
   let crashed = false
   page.on('pageerror', error => errors.push(error.message))
   page.on('crash', () => { crashed = true })
+  await page.addInitScript(() => {
+    const NativeObserver = window.IntersectionObserver
+    window.IntersectionObserver = class extends NativeObserver {
+      constructor(callback: IntersectionObserverCallback, options?: IntersectionObserverInit) {
+        super(callback, options)
+        if (options?.rootMargin === '240px 0px') {
+          const dataset = document.documentElement.dataset
+          dataset.nearbyObservers = String(Number(dataset.nearbyObservers ?? 0) + 1)
+        }
+      }
+    }
+  })
   await page.goto('/collection')
   await expect(page.getByRole('heading', { name: 'La première vous attend.' })).toBeVisible()
   const before = await page.evaluate(async () => {
     const databasePath = '/src/storage/database.ts', cardsPath = '/src/data/cards.ts', settingsPath = '/src/settings/useSettings.ts'
     const { db } = await import(databasePath), { cards } = await import(cardsPath), { updateSettings } = await import(settingsPath)
-    updateSettings({ collectionDisplay: { sort: 'rarity', direction: 'asc', groupBy: 'card', duplicates: 'hide', pileCover: 'leastRare' } })
+    await updateSettings({ collectionDisplay: { sort: 'rarity', direction: 'asc', groupBy: 'card', duplicates: 'hide', pileCover: 'leastRare' } })
     const rows = cards.slice(0, 75).flatMap((card: { id: string }, index: number) => Array.from({ length: index < 72 && index % 2 === 0 ? 2 : 1 }, (_, variant) => ({
       dropId: crypto.randomUUID(), cardId: card.id, finish: variant ? 'alternative' : 'glossy', artVariant: Math.floor(index / 2) % 2 ? 'fullArt' : 'standard', status: 'owned', acquiredAt: index, updatedAt: index,
     })))
@@ -73,6 +85,15 @@ test('111 cartes : longs défilements, piles holo et retours au détail sans acc
   const items = page.locator('.collection-grid:not(.stack-grid) > .collection-item')
   await expect(items).toHaveCount(75)
   await expect(page.locator('.title-with-count > span')).toHaveText('111')
+  const documentRoot = page.locator('html')
+  const observerCount = await documentRoot.getAttribute('data-nearby-observers')
+  expect(Number(observerCount)).toBeGreaterThan(0)
+  expect(Number(observerCount)).toBeLessThan(75)
+  await expect(page.locator('.collection-finish-dots .f-glossy').last()).toHaveCSS('animation-play-state', 'paused')
+  const partialPile = items.filter({ has: page.locator('.collection-finish-dots .f-glossy') }).nth(8)
+  await partialPile.evaluate(element => window.scrollTo({ top: scrollY + element.getBoundingClientRect().top - innerHeight + 80, behavior: 'instant' }))
+  await expect(partialPile.locator('.card')).toBeInViewport()
+  await expect(partialPile.locator('.collection-finish-dots .f-glossy')).toHaveCSS('animation-play-state', 'paused')
 
   for (const [index, slow] of [[56, true], [66, false], [8, false], [64, true]] as const) {
     const targetIndex = await items.evaluateAll((elements, requested) => elements.map((el, i) => ({ i, pile: !!el.querySelector('.collection-pile') })).filter(item => item.pile).sort((a, b) => Math.abs(a.i - requested) - Math.abs(b.i - requested))[0].i, index)
@@ -88,17 +109,25 @@ test('111 cartes : longs défilements, piles holo et retours au détail sans acc
       } else window.scrollTo(0, target)
     }, { index: targetIndex, slow })
     const cover = items.nth(targetIndex).locator('.card.glossy')
+    const dot = items.nth(targetIndex).locator('.collection-finish-dots .f-glossy')
     await expect(cover).toBeVisible()
-    await cover.click()
+    await expect(dot).toHaveCSS('animation-play-state', 'running')
+    await cover.focus()
+    const scrollBefore = await page.evaluate(() => scrollY)
+    await cover.press('Enter')
     const dialog = page.getByRole('dialog')
     await expect(dialog.locator('.viewer-slide')).toHaveCount(2)
     await expect(dialog.locator('.viewer-slide.is-current .card')).toHaveAttribute('data-presentation', 'detail')
     await expect(dialog.locator('.holo')).toHaveCount(1)
+    await expect(dot).toHaveCSS('animation-play-state', 'paused')
     await expect(page.locator('.card-thumbnail .holo, .card-thumbnail .sparkle, .card-thumbnail .foil-frame')).toHaveCount(0)
     expect(await page.locator('.collection-grid .holo-preview-reflection').evaluateAll(elements => elements.every(el => getComputedStyle(el).animationName === 'none'))).toBe(true)
     expect(await page.locator('.collection-grid .card').count()).toBeLessThan(24)
     await dialog.getByRole('button', { name: 'Fermer', exact: true }).click()
-    await expect(cover).toBeVisible()
+    await expect(cover).toBeFocused()
+    await expect(dot).toHaveCSS('animation-play-state', 'running')
+    expect(await page.evaluate(() => scrollY)).toBeCloseTo(scrollBefore, 0)
+    await expect(documentRoot).toHaveAttribute('data-nearby-observers', observerCount!)
   }
   const after = await page.evaluate(async () => {
     const modulePath = '/src/storage/database.ts'

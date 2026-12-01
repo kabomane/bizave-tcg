@@ -56,7 +56,7 @@ test('Aperçu : aucun flash de skeleton au swipe ni au retour sur une carte dém
   await page.evaluate(async () => {
     const path = '/src/storage/database.ts', settings = '/src/settings/useSettings.ts'
     const { db } = await import(path), { updateSettings } = await import(settings)
-    updateSettings({ collectionDisplay: { groupBy: 'card', duplicates: 'hide', sort: 'rarity', direction: 'asc', pileCover: 'leastRare' } })
+    await updateSettings({ collectionDisplay: { groupBy: 'card', duplicates: 'hide', sort: 'rarity', direction: 'asc', pileCover: 'leastRare' } })
     await db.drops.bulkAdd(['standard', 'fullArt'].flatMap(artVariant => ['normal', 'glossy', 'alternative'].map((finish, i) => ({
       dropId: `swipe-${artVariant}-${finish}`, cardId: 'bb-eli', artVariant, finish, status: 'owned', acquiredAt: i + 1, updatedAt: i + 1,
     }))))

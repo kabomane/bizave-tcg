@@ -4,13 +4,13 @@ import { memo, useCallback, useMemo, useState } from 'react'
 import { Layers3, SlidersHorizontal } from 'lucide-react'
 import { useGame } from '../components/useGame'
 import { cardById } from '../data/cards'
-import { matchesCardSearch } from '../game/cardSearch'
+import { createCardSearch } from '../game/cardSearch'
 import { variantKey } from '../game/engine'
-import { CollectionCardTile } from '../components/CollectionCardTile'
+import { CollectionCardTile, CollectionGrid } from '../components/CollectionCardTile'
 import { EmptyState, ErrorNotice } from '../components/ui'
 import { CardFilters } from '../components/CardFilters'
 import { CardSearchRow } from '../components/CardSearchRow'
-import { EMPTY_CARD_FILTERS, matchesCardFilters } from '../collection/filters'
+import { createCardFilter, EMPTY_CARD_FILTERS } from '../collection/filters'
 import { errorText } from '../components/format'
 
 import { updateSettings, useSettings } from '../settings/useSettings'
@@ -23,11 +23,11 @@ import { CollectionDisplayOptions } from '../components/CollectionDisplayOptions
 import { CardViewer } from '../components/CardViewer'
 const catalogPreview: CollectionVariant[] = DEV_CATALOG_ENABLED ? createCatalogPreview().map(group => ({ card: group.card, copies: [] })) : []
 
-const CollectionEntryItem = memo(function CollectionEntryItem({ entry, showValue, onOpen, suspended = false }: { entry: CollectionEntry; showValue: boolean; suspended?: boolean; onOpen: (entry: CollectionEntry) => void }) {
-  return <CollectionCardTile card={entry.card} quantity={entry.ids.length} showValue={showValue} suspended={suspended} onOpen={() => onOpen(entry)} />
+const CollectionEntryItem = memo(function CollectionEntryItem({ entry, showValue, onOpen }: { entry: CollectionEntry; showValue: boolean; onOpen: (entry: CollectionEntry) => void }) {
+  return <CollectionCardTile card={entry.card} quantity={entry.ids.length} showValue={showValue} onOpen={() => onOpen(entry)} />
 })
-const CollectionPileItem = memo(function CollectionPileItem({ item, label, showValue, onOpen, suspended }: { item: ReturnType<typeof collectionView>[number]; label: string; showValue: boolean; suspended: boolean; onOpen: (key: string) => void }) {
-  return <CollectionCardTile card={item.card} quantity={0} pileCards={item.entries.map(entry => entry.card)} label={label} showValue={showValue} suspended={suspended} onOpen={() => onOpen(item.key)} />
+const CollectionPileItem = memo(function CollectionPileItem({ item, label, showValue, onOpen }: { item: ReturnType<typeof collectionView>[number]; label: string; showValue: boolean; onOpen: (key: string) => void }) {
+  return <CollectionCardTile card={item.card} quantity={0} pileCards={item.entries.map(entry => entry.card)} label={label} showValue={showValue} onOpen={() => onOpen(item.key)} />
 })
 
 export function CollectionPage() {
@@ -47,10 +47,12 @@ export function CollectionPage() {
   const savedVariants = useMemo(() => ownedVariants(drops), [drops])
   const variants = preview ? catalogPreview : savedVariants
   const showValue = collectionDisplay.sort === 'value'
+  const matchesSearch = useMemo(() => createCardSearch(search), [search])
+  const matchesFilters = useMemo(() => createCardFilter(filters), [filters])
   const filtered = useMemo(() => variants.filter(group => {
     const card = cardById.get(group.card.cardId)!
-    return (!favoritesOnly || filterFavoriteKeys.has(variantKey(group.card))) && matchesCardFilters(group.card, filters) && matchesCardSearch(card, search)
-  }), [variants, search, filters, favoritesOnly, filterFavoriteKeys])
+    return (!favoritesOnly || filterFavoriteKeys.has(variantKey(group.card))) && matchesFilters(group.card) && matchesSearch(card)
+  }), [variants, matchesSearch, matchesFilters, favoritesOnly, filterFavoriteKeys])
   const filteredQuantity = filtered.reduce((sum, variant) => sum + variant.copies.length, 0)
   const allItems = useMemo(() => collectionView(variants, collectionDisplay), [variants, collectionDisplay])
   const visible = useMemo(() => {
@@ -71,7 +73,7 @@ export function CollectionPage() {
     try { await updateSettings({ collectionDisplay: value }); setDisplayError('') } catch (e) { setDisplayError(errorText(e)) }
   }
   function renderEntry(entry: CollectionEntry) {
-    return <CollectionEntryItem key={entry.key} entry={entry} showValue={showValue} onOpen={openEntry} suspended={!!viewerKey} />
+    return <CollectionEntryItem key={entry.key} entry={entry} showValue={showValue} onOpen={openEntry} />
   }
   return <>
     <div className="page-heading collection-heading"><div className="title-with-count"><h1 className="page-title">Collection</h1><span>{preview ? 'Mode dev' : filteredQuantity}</span></div><button type="button" className="text-button collection-display-trigger" aria-haspopup="dialog" aria-expanded={!!displayAnchor} onClick={event => { setDisplayError(''); setDisplayAnchor(event.currentTarget.getBoundingClientRect()) }}><SlidersHorizontal size={16} /> Affichage</button></div>
@@ -80,11 +82,11 @@ export function CollectionPage() {
       <CardSearchRow search={search} onSearchChange={setSearch} favoritesOnly={favoritesOnly} onToggleFavorites={() => setFavoritesOnly(value => !value)} />
       <CardFilters value={filters} onChange={setFilters} />
     </div>
-    {variants.length ? <><div className="collection-grid">{visible.map(item => {
+    {variants.length ? <><CollectionGrid viewerOpen={!!viewerItem}>{visible.map(item => {
       if (item.entries.length === 1) return renderEntry(item.entries[0])
       const label = collectionDisplay.duplicates === 'show' ? `${item.entries.length} cartes` : `${item.variantCount} variantes`
-      return <CollectionPileItem key={item.key} item={item} label={label} showValue={showValue} onOpen={openPile} suspended={!!viewerKey} />
-    })}</div>{!visible.length && <EmptyState icon={<Layers3 size={24} />} title="Aucune carte">Essayez une autre sélection.</EmptyState>}</> : <EmptyState icon={<Layers3 size={25} />} title="La première vous attend.">Ouvrez votre premier booster.</EmptyState>}
+      return <CollectionPileItem key={item.key} item={item} label={label} showValue={showValue} onOpen={openPile} />
+    })}</CollectionGrid>{!visible.length && <EmptyState icon={<Layers3 size={24} />} title="Aucune carte">Essayez une autre sélection.</EmptyState>}</> : <EmptyState icon={<Layers3 size={25} />} title="La première vous attend.">Ouvrez votre premier booster.</EmptyState>}
     {viewerItem && <CardViewer entries={viewerItem.entries} preview={preview} onClose={close} />}
   </>
 }

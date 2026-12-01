@@ -1,4 +1,12 @@
-# Validation — bizave-tcg.v1.6.2
+# Validation — Bizave TCG
+
+## Optimisations 1.6.4 — 1er décembre 2026
+
+- `npm run check` réussi avec lint, **496 tests dans 42 fichiers**, TypeScript et build de production. Les parcours ciblés couvrent la collection, l’Atelier, l’ouverture des boosters et le partage. Les contrôles de saison, de visionneuse et de focus couvrent Chromium, Firefox et WebKit.
+- **474 vignettes** vérifiées à 450 × 600, empreintes SHA-256 comprises. Sur Chromium à 390 px et DPR 3, la grille charge une vignette de 39 Ko et la visionneuse charge l’illustration de 148 Ko à l’ouverture.
+- Une modification des fragments ne relance pas le curseur IndexedDB des cartes. Au retour de la visionneuse, le catalogue de 2 724 tuiles conserve le focus et la position de défilement, sans recréer d’observateur de proximité.
+- Neige comparée en clair, en sombre et après rotation en simulation mobile. Aucun canvas ni boucle JavaScript saisonnière pour la neige. Les transitions vers les feux d’artifice et le mouvement réduit sont couverts. Autonomie sur téléphone non mesurée.
+- Build de publication `9a1b42c0-389e-4ea2-8abb-1aa5dcd8f72c`, version 1.6.4 et 990 fichiers. Dans un profil Chromium vierge à 390 px, le build compilé passe l’ouverture d’un booster, la persistance des cinq cartes, le retour du focus après détail et le chargement des vignettes dans l’Atelier.
 
 ## Annonce 12 — Hunger Games, 17 novembre 2026
 

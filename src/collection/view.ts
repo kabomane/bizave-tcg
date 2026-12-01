@@ -11,7 +11,7 @@ const order = new Map(editionOrder.map((id, index) => [id, index + 1]))
 const collator = new Intl.Collator('fr', { sensitivity: 'base', numeric: true })
 const finishOrder = { normal: 0, glossy: 1, alternative: 2 }
 const rarityOrder = { common: 0, uncommon: 1, rare: 2, epic: 3, legendary: 4 }
-export function compareRarity(a: Omit<Card, 'dropId'>, b: Omit<Card, 'dropId'>) {
+function compareRarity(a: Omit<Card, 'dropId'>, b: Omit<Card, 'dropId'>) {
   return rarityOrder[cardById.get(a.cardId)!.rarity] - rarityOrder[cardById.get(b.cardId)!.rarity] ||
     Number(a.artVariant === 'fullArt') - Number(b.artVariant === 'fullArt') || finishOrder[a.finish] - finishOrder[b.finish]
 }

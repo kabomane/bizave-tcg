@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ART_LABELS, FINISH_LABELS, RARITY_LABELS } from '../game/config'
 import type { Card, CardDefinition, Finish, Rarity } from '../game/types'
 import { useCardTilt } from './useCardTilt'
+import { illustrationThumbnail } from '../data/illustrationThumbnails'
+import { observeCardIntersection, observeCardResize, observeNearbyCard } from './cardObservers'
 import holoPreviewTexture from '../assets/holo-preview.webp'
 
 const rarityPaths: Record<Rarity, string> = {
@@ -24,50 +26,52 @@ export function CardSvgDefinitions() {
 }
 // Reference layouts are shared. Thumbnails use baked foil; details retain the full finish layers.
 type CardPresentation = 'thumbnail' | 'detail'
-type CardProps = { card: Omit<Card, 'dropId'> & { dropId?: string }; definition: CardDefinition; onActivate?: () => void; activationLabel?: string; deferred?: boolean; suspended?: boolean; presentation?: CardPresentation; interactive?: boolean }
-type CardFaceProps = Omit<CardProps, 'deferred' | 'suspended' | 'presentation'> & { presentation: CardPresentation }
+type CardProps = { card: Omit<Card, 'dropId'> & { dropId?: string }; definition: CardDefinition; onActivate?: () => void; activationLabel?: string; deferred?: boolean; presentation?: CardPresentation; interactive?: boolean; useFullArtwork?: boolean }
+type CardFaceProps = Omit<CardProps, 'deferred' | 'presentation'> & { presentation: CardPresentation }
 
 /** Distant faces are unmounted; the presentation is independent from lazy loading. */
-export function CollectibleCard({ deferred = false, suspended = false, presentation = 'detail', ...props }: CardProps) {
+export function CollectibleCard({ deferred = false, presentation = 'detail', ...props }: CardProps) {
   const slot = useRef<HTMLDivElement>(null)
   const [nearby, setNearby] = useState(!deferred)
   useLayoutEffect(() => {
-    // Keep the background tile mounted while a viewer is open, including its focus target.
-    // Disconnect before the page lock can enqueue an eviction.
-    if (!deferred || suspended || !slot.current) return
-    const observer = new IntersectionObserver(([entry]) => setNearby(entry.isIntersecting), { root: slot.current.closest('dialog'), rootMargin: '240px 0px' })
-    observer.observe(slot.current)
-    return () => observer.disconnect()
-  }, [deferred, suspended])
+    if (!deferred || !slot.current) return
+    return observeNearbyCard(slot.current, setNearby)
+  }, [deferred])
   return <div ref={slot} className={`card-slot ${presentation === 'thumbnail' ? 'card-thumbnail' : ''}`}>
     {!deferred || nearby ? <CardFace {...props} presentation={presentation} /> : <button className="card-placeholder" onClick={props.onActivate} aria-label={`${props.definition.title}${props.activationLabel ? `. ${props.activationLabel}` : ''}`} />}
   </div>
 }
 
-function CardFace({ card, definition, onActivate, activationLabel, presentation, interactive = true }: CardFaceProps) {
+function CardFace({ card, definition, onActivate, activationLabel, presentation, interactive = true, useFullArtwork = false }: CardFaceProps) {
   const thumbnail = presentation === 'thumbnail'
   const { wrapperRef, elementRef, draggedRef } = useCardTilt(interactive && !thumbnail, onActivate)
-  const [scale, setScale] = useState(1)
+  const artRef = useRef<HTMLDivElement>(null)
+  const full = definition.artwork[card.artVariant]
+  const small = thumbnail && !useFullArtwork ? illustrationThumbnail(full) : undefined
+  const [dimensions, setDimensions] = useState({ scale: 1, imageWidth: 0 })
+  const { scale, imageWidth } = dimensions
   const pointerOrigin = useRef<{ x: number; y: number } | null>(null)
   useLayoutEffect(() => {
-    setScale(wrapperRef.current!.getBoundingClientRect().width / 326)
-    const observer = new ResizeObserver(entries => {
-      const width = entries[0].contentRect.width
+    const wrapper = wrapperRef.current!, art = artRef.current!
+    const update = (width: number) => {
       // Keep the last scale while an ancestor is hidden.
-      if (width > 0) setScale(width / 326)
-    })
-    if (wrapperRef.current) observer.observe(wrapperRef.current)
-    return () => observer.disconnect()
-  }, [wrapperRef])
+      if (width <= 0) return
+      const scale = width / 326
+      // The reference layout is scaled with transform. Size the actual cover crop in CSS pixels.
+      const imageWidth = small ? Math.ceil(Math.max(art.clientWidth, art.clientHeight * 3 / 4) * scale) : 0
+      setDimensions(previous => previous.scale === scale && previous.imageWidth === imageWidth ? previous : { scale, imageWidth })
+    }
+    update(wrapper.getBoundingClientRect().width)
+    return observeCardResize(wrapper, update)
+  }, [wrapperRef, small, card.artVariant])
   useEffect(() => {
     if (card.finish !== 'glossy') return
     const el = elementRef.current!
     let visible = false
     const sync = () => { el.dataset.holoIdle = String(visible && !document.hidden) }
-    const observer = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; sync() }, { root: el.closest('dialog') })
-    observer.observe(wrapperRef.current!)
+    const observer = observeCardIntersection(wrapperRef.current!, entry => { visible = entry.isIntersecting; sync() })
     document.addEventListener('visibilitychange', sync)
-    return () => { observer.disconnect(); document.removeEventListener('visibilitychange', sync); delete el.dataset.holoIdle }
+    return () => { observer.stop(); document.removeEventListener('visibilitychange', sync); delete el.dataset.holoIdle }
   }, [card.finish, elementRef, wrapperRef])
   const f = card.finish, micro = f === 'normal' ? 'Mate' : f === 'glossy' ? 'Holographique' : 'Alternative'
   const rarity = RARITY_LABELS[definition.rarity]
@@ -80,7 +84,7 @@ function CardFace({ card, definition, onActivate, activationLabel, presentation,
         if (origin && Math.hypot(event.clientX - origin.x, event.clientY - origin.y) > 8) draggedRef.current = true
       } : undefined} onPointerUp={interactive && thumbnail ? () => { pointerOrigin.current = null } : undefined} onPointerCancel={interactive && thumbnail ? () => { pointerOrigin.current = null; draggedRef.current = true } : undefined} onContextMenu={event => event.preventDefault()} onDragStart={event => event.preventDefault()}>
         <header className="name-bar"><span className={`nb-title ${f === 'alternative' ? 'foil-text' : ''}`} data-text={definition.title}>{definition.title}</span><span className="nb-meta"><span className="rarity-text">{rarity}</span><span className="rarity-icon"><svg viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: rarityPaths[definition.rarity] }} /></span></span><span className="nb-finish" title={FINISH_LABELS[f]}><svg viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: finishPaths[f] }} /></span></header>
-        <div className="art"><img className="custom-art" src={definition.artwork[card.artVariant]} style={{ objectPosition: definition.artworkPosition?.[card.artVariant] }} alt={definition.artwork[card.artVariant].endsWith('.svg') ? 'Illustration à venir' : `Illustration de ${definition.title}`} loading="lazy" draggable={false} /></div>
+        <div className="art" ref={artRef}>{(!small || imageWidth > 0) && <img className="custom-art" src={small ?? full} srcSet={small ? `${small} 450w, ${full} 900w` : undefined} sizes={small ? `${imageWidth}px` : undefined} style={{ objectPosition: definition.artworkPosition?.[card.artVariant] }} alt={full.endsWith('.svg') ? 'Illustration à venir' : `Illustration de ${definition.title}`} loading="lazy" decoding={small ? 'async' : undefined} draggable={false} />}</div>
         {f === 'glossy' && (thumbnail ? <div className="holo-preview" style={{ backgroundImage: `url("${holoPreviewTexture}")` }} aria-hidden="true"><div className="holo-preview-reflection" /></div> : <><div className="holo" /><div className="sparkle s1" /><div className="sparkle s2" /><div className="sparkle s3" /></>)}
         <div className="type-line"><span className="tl-rarity"><span className="rarity-text">{rarity}</span></span><span className="tl-sep"> — </span><span className="tl-fin">{micro}</span></div>
         <div className="card-info"><p className="description">{definition.promoNumber && <>{definition.promoNumber} · </>}{definition.description}</p><div className="finish-name"><span className="rarity-text">{rarity}</span> · {micro}</div></div>

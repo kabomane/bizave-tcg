@@ -83,7 +83,8 @@ Sur `http://localhost:5173`, Web Crypto fonctionne car localhost est un contexte
 | --- | --- |
 | `npm run dev` | Développement HTTP, réseau local et étendu, port 5173 |
 | `npm run dev:https` | Développement HTTPS, réseau local et étendu, port 5174 |
-| `npm run illustrations` | Convertir les originaux en WebP versionnés |
+| `npm run illustrations` | Convertir les originaux et générer les vignettes WebP versionnées |
+| `npm run illustrations -- --thumbnails` | Régénérer les vignettes des deux catalogues depuis les WebP publiés |
 | `npm run holo:texture` | Régénérer la texture irisée partagée des miniatures |
 | `npm run gifts:generate -- --fragments 500 --count 10` | Ajouter un lot de cadeaux ; codes privés dans `.local/gift-codes/` |
 | `npm run build` | Vérification TypeScript puis build statique dans `dist/` |
@@ -136,10 +137,10 @@ Le catalogue est dans `src/data/catalogue.json`. Une entrée :
 ```
 
 1. Choisir un `id` stable et unique. Après publication, **ne pas renommer cet ID ni changer sa rareté**.
-2. Déposer l’original dans `illustrations/originals/ma-carte.png`, puis lancer `npm run illustrations`. Le script génère `public/assets/cards/ma-carte/illustration.<hash>.webp` et met à jour les deux chemins `artwork.standard` et `artwork.fullArt` vers ce même fichier. Les clés techniques restent stables ; le jeu affiche Classique et Full Art.
+2. Déposer l’original dans `illustrations/originals/ma-carte.png`, puis lancer `npm run illustrations`. Le script génère `public/assets/cards/ma-carte/illustration.<hash>.webp` et référence ce même fichier pour `artwork.standard` et `artwork.fullArt`. Il publie aussi la vignette et l’ajoute au manifeste des vignettes.
 3. Le gabarit reste 326 × 540 : la même image est cadrée dans la fenêtre Fusion en Classique et sur toute la carte Gundam en Full Art. Les images utilisent `object-fit: cover`. Un point de cadrage peut être défini avec `artworkPosition.standard` ou `artworkPosition.fullArt` si nécessaire.
 4. `rarity` vaut `common`, `uncommon`, `rare`, `epic` ou `legendary`. `weight`, facultatif et strictement positif, change le poids du modèle **dans sa rareté**, jamais le taux de la rareté.
-5. Exécuter `npm test` et `npm run build`. Les tests vérifient les références et l’existence des illustrations des deux variantes, qui peuvent partager un fichier. Adapter les totaux éditoriaux du test de catalogue si une nouvelle carte est volontairement ajoutée ; le moteur ne dépend d’aucun de ces totaux.
+5. Exécuter `npm test` et `npm run build`. Les tests vérifient les chemins des illustrations et des vignettes. Adapter les totaux éditoriaux du test de catalogue si une nouvelle carte est volontairement ajoutée ; le moteur ne dépend d’aucun de ces totaux.
 
 Seules les descriptions éditoriales du carnet sont affichées. Les champs Mémo et Création ne sont pas des descriptions ; les cartes sans description gardent un encart vide. La référence de génération est `illustrations/prompts/DA-illustrations-Souvenir-Moment-culte.md`. Les placeholders contiennent une mention discrète « Illustration à venir ».
 
@@ -147,9 +148,9 @@ Seules les descriptions éditoriales du carnet sont affichées. Les champs Mémo
 
 Les originaux restent dans `illustrations/originals/`, hors de `public/`, ignorés par Git et Firebase. Convention : un original `<id>.<ext>` par carte (png, jpg, jpeg ou webp). Le convertisseur lit ces fichiers sans jamais les modifier. Le propriétaire dépose les nouveaux originaux et garde une sauvegarde ailleurs : **ils ne sont plus sauvegardés par Git**.
 
-`npm run illustrations` traite toutes les cartes ; `npm run illustrations -- --only <id>` ne traite qu’une carte. Sortie : 900 × 1200 px, WebP qualité 85, sRGB, recadrage central et métadonnées retirées. Le nom `illustration.<hash>.webp` contient les dix premiers caractères du SHA-256 de l’image produite ; le cache immutable reste valide lorsque l’image change.
+`npm run illustrations` convertit les originaux disponibles. Avec `-- --only <id>`, il convertit l’original de la carte choisie. L’illustration principale est un WebP sRGB de 900 × 1200 px, qualité 85, avec recadrage central. La vignette dérivée est un WebP de 450 × 600 px, qualité 80, référencé dans `src/data/illustration-thumbnails.json`. Chaque fichier porte sa propre empreinte SHA-256 sur dix caractères pour le cache immuable.
 
-Le script refuse les originaux inconnus avant toute écriture, avertit en cas de ratio différent ou d’agrandissement, conserve les cadrages `artworkPosition` et retire les anciens fichiers générés de la carte. Les cartes sans original gardent leurs SVG. Une seconde exécution sans changement ne réécrit aucun fichier.
+Le script refuse les originaux inconnus avant toute écriture, avertit en cas de ratio différent ou d’agrandissement, conserve les cadrages `artworkPosition` et retire les anciens fichiers générés. Les cartes sans WebP peuvent utiliser un SVG. Une seconde exécution sans changement ne réécrit aucun fichier. Voir [le pipeline des illustrations](illustrations/README.md) et [le rendu des cartes](docs/rendu-cartes.md).
 
 Les carnets archivés incluent `references/carnet-memory-frame-2026-11-05.jsx` et `references/carnet-anima-isekai-2026-11-01.jsx`. Le manifeste `illustrations/imports/2026-11-01/manifest.json` détaille les 85 ajouts, les 85 nouvelles illustrations et le renommage Arashi Shinichi → Matthieu Izumi (`kis-arashi` conservé). Le manifeste `illustrations/imports/2026-11-05/manifest.json` détaille les cinq cartes ajoutées à Memory Frame le 5 novembre, numérotées de 305 à 309. Le manifeste `illustrations/imports/2026-11-07/manifest.json` documente Ciel bleu et Le bus, numéros 310 et 311. Le manifeste du 8 novembre documente 22 cartes Memory Frame (312 à 333) et la promo PR-001. Les numéros et les illustrations précédentes sont conservés. Les carnets et manifestes précédents restent des références historiques.
 
@@ -247,7 +248,7 @@ Les codes sont copiés dans une messagerie choisie par le joueur. Le jeu n’env
 
 Site publié : **https://bizave-tcg.web.app**. Le site Hosting `bizave-tcg` est explicitement défini dans `firebase.json`.
 
-Le fichier versionné `.env.production` configure le build Firebase. `VITE_DEV_CATALOG=false` masque l’aperçu développeur et `VITE_BETA_CLOSED=true` affiche [la page de fermeture de la bêta](docs/mises-a-jour.md#fermeture-de-la-bêta). Le serveur de développement conserve l’accès au jeu.
+Le fichier versionné `.env.production` masque l’aperçu développeur dans le build Firebase avec `VITE_DEV_CATALOG=false`. Le jeu affiche [la page de fermeture de la bêta](docs/mises-a-jour.md#fermeture-de-la-bêta) lorsqu’il détecte une sauvegarde bêta locale.
 
 ```sh
 npm run build

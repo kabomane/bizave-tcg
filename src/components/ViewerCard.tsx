@@ -17,8 +17,9 @@ export function ViewerCard({ card, definition, presentation, ready, onReady, onA
     })
     return () => { current = false }
   }, [source, ready, onReady])
+  // Neighbours decode the detail source so moving a slide into focus can reuse it.
   return <div ref={root} className="viewer-card-shell" data-ready={ready} aria-busy={!ready}>
-    <div className="viewer-card-face" inert={!ready}><CollectibleCard card={card} definition={definition} presentation={presentation} onActivate={onActivate} /></div>
+    <div className="viewer-card-face" inert={!ready}><CollectibleCard card={card} definition={definition} presentation={presentation} useFullArtwork onActivate={onActivate} /></div>
     <div className="viewer-card-placeholder" aria-hidden="true" />
     {!ready && presentation === 'detail' && <span className="visually-hidden" role="status">Chargement de la carte</span>}
   </div>

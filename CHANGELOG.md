@@ -4,6 +4,12 @@
 
 - Neige du 1er au 31 décembre et feux d’artifice du 1er au 3 janvier inclus, en heure locale. Les effets respectent le réglage de réduction des animations.
 
+### Optimisations du 1er décembre 2026
+
+- Vignettes WebP 450 × 600 dans la Collection, les collections partagées, les récapitulatifs et l’Atelier. Les 474 vignettes pèsent 75,6 % de moins que les illustrations pleine résolution.
+- Lecture des cartes séparée de l’état du joueur, recherche et filtres précalculés, observateurs mutualisés et pastilles holo en pause hors écran ou sous la visionneuse.
+- Neige animée en CSS. Le moteur saisonnier utilise le canvas pour les feux d’artifice.
+
 ## bizave-tcg.v1.6.3 — 28 novembre 2026
 
 - Annonce **13** avec un code cadeau pour un booster Legenda Completa.

@@ -13,6 +13,8 @@ Ces sources sont hors de public/ et ne sont pas publiées avec l’application.
 
 Les originaux sont déposés par le propriétaire dans `illustrations/originals/<identifiant>.<ext>` (png, jpg, jpeg ou webp), hors publication et hors Git. En conserver une sauvegarde ailleurs. Le script les lit sans les modifier. `npm run illustrations` ou `npm run illustrations -- --only <identifiant>` génère `public/assets/cards/<identifiant>/illustration.<hash>.webp` : 900 × 1200, qualité 85, sRGB, dix caractères de SHA-256 dans le nom. Une seule illustration sert aux versions **Classique** et **Full Art** ; les dispositions Fusion et Gundam assurent leur cadrage.
 
+Le script génère aussi des vignettes WebP 450 × 600 à partir des illustrations publiées. Le manifeste `src/data/illustration-thumbnails.json` associe chaque illustration à sa vignette, dont le nom contient sa propre empreinte. `npm run illustrations -- --thumbnails` les régénère depuis les deux catalogues, cartes de Noël comprises, sans utiliser les originaux.
+
 Les chemins artwork.standard et artwork.fullArt de src/data/catalogue.json pointent vers ce même fichier. Les clés techniques standard et normal restent compatibles avec les sauvegardes existantes ; les libellés affichés sont actualisés dans le jeu.
 
 Le catalogue actuel compte **454 cartes**, toutes **illustrées en WebP versionné**. Les 454 originaux permanents sont conservés localement dans `originals/`, hors Git et publication. Les sections d’import retracent les ajouts successifs.

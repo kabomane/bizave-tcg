@@ -4,13 +4,14 @@ import { db } from '../storage/database'
 import { ArrowLeftRight, Gem, Layers3, Recycle } from 'lucide-react'
 import { useGame } from '../components/useGame'
 import { cardById } from '../data/cards'
-import { matchesCardSearch } from '../game/cardSearch'
+import { illustrationThumbnail } from '../data/illustrationThumbnails'
+import { createCardSearch } from '../game/cardSearch'
 import { getRecycleFragments, variantKey } from '../game/engine'
 import { duplicateDrops, recycleDrops } from '../storage/services'
 import { EmptyState, ErrorNotice } from '../components/ui'
 import { CardFilters } from '../components/CardFilters'
 import { CardSearchRow } from '../components/CardSearchRow'
-import { EMPTY_CARD_FILTERS, matchesCardFilters } from '../collection/filters'
+import { createCardFilter, EMPTY_CARD_FILTERS } from '../collection/filters'
 import type { CardFilterValue } from '../collection/filters'
 import { ActionSheet } from '../components/ActionSheet'
 import { errorText } from '../components/format'
@@ -25,10 +26,16 @@ export function AtelierPage() {
   const owned = useMemo(() => drops.filter(drop => drop.status === 'owned'), [drops])
   const duplicates = useMemo(() => duplicateDrops(owned), [owned])
   const candidates = useMemo(() => favorites === undefined ? [] : (includeLast ? owned : duplicates).filter(drop => favoriteKeys.has(variantKey(drop)) === favoritesOnly), [includeLast, owned, duplicates, favorites, favoriteKeys, favoritesOnly])
-  const visible = useMemo(() => candidates.filter(drop => matchesCardFilters(drop, filters) && matchesCardSearch(cardById.get(drop.cardId)!, search)), [candidates, filters, search])
+  const matchesSearch = useMemo(() => createCardSearch(search), [search])
+  const matchesFilters = useMemo(() => createCardFilter(filters), [filters])
+  const visible = useMemo(() => candidates.filter(drop => matchesFilters(drop) && matchesSearch(cardById.get(drop.cardId)!)), [candidates, matchesFilters, matchesSearch])
   const groups = useMemo(() => {
     const map = new Map<string, typeof visible>()
-    for (const drop of visible) { const key = variantKey(drop); map.set(key, [...(map.get(key) ?? []), drop]) }
+    for (const drop of visible) {
+      const key = variantKey(drop), group = map.get(key)
+      if (group) group.push(drop)
+      else map.set(key, [drop])
+    }
     return [...map.values()]
   }, [visible])
   const visibleIds = new Set(visible.map(drop => drop.dropId))
@@ -38,6 +45,14 @@ export function AtelierPage() {
   const lastCopies = new Set(owned.filter(drop => selectedIds.has(drop.dropId) && !remainingVariants.has(variantKey(drop))).map(variantKey)).size
   function resetSelection() { setSelected([]); setConfirm(false); setError('') }
   function changeFilters(value: CardFilterValue) { setFilters(value); resetSelection() }
+  function selectGroup(group: typeof visible, checked: boolean) {
+    const ids = group.map(drop => drop.dropId)
+    setSelected(current => {
+      if (checked) return [...new Set([...current, ...ids])]
+      const removed = new Set(ids)
+      return current.filter(id => !removed.has(id))
+    })
+  }
   async function recycle() {
     if (busy || !safeSelection.length) return
     setBusy(true); setError('')
@@ -51,10 +66,11 @@ export function AtelierPage() {
     {includeLast && <p className="settings-note">Ce mode permet de recycler toutes vos cartes, y compris vos dernières copies.</p>}
     {groups.length ? <section className="recycle-section"><div className="selection-toolbar"><label className="checkbox-label"><input type="checkbox" checked={safeSelection.length === visible.length} disabled={busy} onChange={event => setSelected(event.target.checked ? visible.map(drop => drop.dropId) : [])} /> Tout sélectionner</label>{!includeLast && <span>Une copie de chaque variante est conservée.</span>}</div><div className="duplicate-list">{groups.map(group => {
       const first = group[0], card = cardById.get(first.cardId)!, value = getRecycleFragments(card.rarity, first.finish, first.artVariant)
+      const artwork = card.artwork[first.artVariant]
       const checked = group.every(drop => selectedIds.has(drop.dropId))
       return <label key={variantKey(first)} className={`duplicate-row ${checked ? 'is-selected' : ''}`}>
-        <input type="checkbox" checked={checked} disabled={busy} onChange={event => setSelected(current => event.target.checked ? [...new Set([...current, ...group.map(drop => drop.dropId)])] : current.filter(id => !group.some(drop => drop.dropId === id)))} />
-        <img src={card.artwork[first.artVariant]} alt="" />
+        <input type="checkbox" checked={checked} disabled={busy} onChange={event => selectGroup(group, event.target.checked)} />
+        <img src={illustrationThumbnail(artwork) ?? artwork} alt="" width={32} height={44} loading="lazy" decoding="async" />
         <div><strong>{card.title}</strong><span>{group.length} carte{group.length > 1 ? 's' : ''}</span></div>
         <b><Gem size={13} /> {value * group.length}</b>
       </label>

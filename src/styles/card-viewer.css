@@ -49,6 +49,8 @@
 .card-viewer .finish-dot.f-normal, .reveal-progress .finish-dot.f-normal { background: var(--ink); }
 .finish-dot.is-current { opacity: 1; --s: 1.45; }
 .finish-dot.f-glossy { background: conic-gradient(#ff8fa3,#ffe07a,#8dffb8,#8ad8ff,#c79bff,#ff8fa3); box-shadow: 0 0 7px #bfe6ffaa; animation: finishDotHolo 3s linear infinite; }
+.collection-finish-dots .finish-dot.f-glossy { animation-play-state: paused; }
+.collection-grid:not([data-viewer-open]) .collection-finish-dots[data-visible='true'] .finish-dot.f-glossy { animation-play-state: running; }
 .finish-dot.f-alternative { background: linear-gradient(135deg,#fcf6ba,#bf953f 45%,#fbf5b7 70%,#aa771c); box-shadow: none; }
 .finish-dot.a-fullArt { border-radius: 1.5px; --r: 45deg; width: 6.5px; height: 6.5px; }
 .viewer-dock { position: absolute; bottom: calc(14px + env(safe-area-inset-bottom)); left: 14px; right: 14px; display: grid; grid-template-columns: repeat(4,1fr); padding: 8px; border-radius: 24px; background: color-mix(in srgb,var(--page) 45%,transparent); border: 1px solid color-mix(in srgb,var(--ink) 12%,transparent); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); }

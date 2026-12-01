@@ -8,7 +8,7 @@ import { localMidnight, redistributeRates, showcasePrice, type WeeklyOffer } fro
 import type { BoosterDefinition, CardDefinition, Rarity } from './types'
 
 type Rng = () => number
-export type DailyCategory = 'classic' | 'special' | 'event'
+type DailyCategory = 'classic' | 'special' | 'event'
 export type DailyEntry = { id: string; category: DailyCategory; weight: number; unitPrice: number }
 export type DailyShopRow = {
   id: 'current'; dayStart: number; renewAt: number
@@ -19,10 +19,10 @@ export type DailyShopRow = {
 }
 // Hunger Games takes its mass from classics; specials keep their usual weight.
 // Default rates are recorded in docs/taux-boutique-par-defaut.md.
-export const DAILY_EVENT_CATEGORY_WEIGHT = 203
-export const DAILY_CARD_COUNT_WEIGHTS = { 0: 1, 1: 1, 2: 1, 3: 1 }
-export const DAILY_BUNDLE_SIZE_WEIGHTS = { 5: 30, 6: 25, 7: 20, 8: 12, 9: 8, 10: 5 }
-export const DAILY_SELECTION = [
+const DAILY_EVENT_CATEGORY_WEIGHT = 203
+const DAILY_CARD_COUNT_WEIGHTS = { 0: 1, 1: 1, 2: 1, 3: 1 }
+const DAILY_BUNDLE_SIZE_WEIGHTS = { 5: 30, 6: 25, 7: 20, 8: 12, 9: 8, 10: 5 }
+const DAILY_SELECTION = [
   { id: 'phantom-blood', category: 'classic', weight: 1 },
   { id: 'anima-isekai', category: 'classic', weight: 1 },
   { id: 'rarity-only', category: 'special', weight: 20 },
