@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, expect, it } from 'vitest'
 import { cards, cardById } from '../data/cards'
 import { boosters } from '../data/boosters'
-import { eventBoosters, eventCards, HUNGER_GAMES_BOOSTER_ID } from '../data/events'
-import { drawPack, resolveBoosterPool, uuid } from '../game/engine'
+import { christmasBooster } from '../data/christmas'
+import { eventBoosters, eventCards, HUNGER_GAMES_BOOSTER_ID, NEW_YEAR_BOOSTER_ID, SNOW_BATTLE_BOOSTER_ID } from '../data/events'
+import { drawPack, resolveBoosterPool, uuid, variantKey } from '../game/engine'
 import { createWeeklyShop } from '../game/weeklyShop'
 import { createDailyShop } from '../game/dailyShop'
 import { DEFAULT_PREFERENCES } from '../settings/preferences'
@@ -22,8 +23,8 @@ beforeEach(async () => {
 })
 afterEach(async () => { await db.delete() })
 
-it('isole les douze cartes événement des boosters actuels, même par liste, groupe ou rareté', () => {
-  expect(eventCards).toHaveLength(12)
+it('isole les dix-huit cartes événement des boosters actuels, même par liste, groupe ou rareté', () => {
+  expect(eventCards).toHaveLength(18)
   const eventIds = new Set(eventCards.map(card => card.id))
   for (const booster of boosters) expect(resolveBoosterPool(booster, cards).some(entry => eventIds.has(entry.card.id))).toBe(false)
   for (const card of eventCards) {
@@ -37,15 +38,14 @@ it('isole les douze cartes événement des boosters actuels, même par liste, gr
     const pool = resolveBoosterPool(booster, cards)
     expect(pool).toHaveLength(6)
     expect(pool.every(entry => entry.card.eventId === booster.eventId)).toBe(true)
-    const hungerGames = booster.id === 'hunger-games-2026'
-    const mateLimit = hungerGames ? .5 : .81
-    const holoLimit = hungerGames ? .8 : .96
-    const classicLimit = hungerGames ? .6 : .92
-    const commonLimit = hungerGames ? .7 : .9
-    for (const value of [0, .4999, .5, .5999, .6, .6999, .7, .7999, .8, .8099, .81, .8999, .90, .9199, .92, .9599, .96, .9999]) {
-      const [drop] = drawPack(booster, cards, () => value)
-      expect(drop).toMatchObject({ finish: value < mateLimit ? 'normal' : value < holoLimit ? 'glossy' : 'alternative', artVariant: value < classicLimit ? 'standard' : 'fullArt' })
-      expect(cardById.get(drop.cardId)?.rarity).toBe(value < commonLimit ? 'common' : 'legendary')
+    expect(pool.filter(entry => entry.card.rarity === 'common')).toHaveLength(5)
+    expect(pool.filter(entry => entry.card.rarity === 'legendary')).toHaveLength(1)
+    for (const value of [0, .4999, .5, .5999, .6, .6999, .7, .7999, .8, .9999]) {
+      const results = drawPack(booster, cards, () => value)
+      expect(results).toHaveLength(1)
+      const [drop] = results
+      expect(drop).toMatchObject({ finish: value < .5 ? 'normal' : value < .8 ? 'glossy' : 'alternative', artVariant: value < .6 ? 'standard' : 'fullArt' })
+      expect(cardById.get(drop.cardId)?.rarity).toBe(value < .7 ? 'common' : 'legendary')
     }
   }
 })
@@ -98,29 +98,60 @@ it('arrête les ventes Hunger Games à minuit et conserve la réserve et les lot
   expect(await db.player.get('local')).toMatchObject({ fragments: 230, freePackStock: 5 })
 })
 
-it.each(eventBoosters.filter(booster => booster.id === 'new-year-2027'))('$title reste désactivé par défaut sans débit ni consommation du stock', async booster => {
+it.each([SNOW_BATTLE_BOOSTER_ID, NEW_YEAR_BOOSTER_ID])('%s est indisponible avant son événement', async id => {
   await updateSettings({ devEventAlwaysActive: false }, db)
   await db.player.update('local', { fragments: 100 })
-  await db.boosterStock.put({ boosterId: booster.id, quantity: 1, updatedAt: now })
-  await expect(buyBooster(booster.id, db, now)).rejects.toThrow(/disponible en boutique/)
-  await expect(openBooster(booster.id, db, now)).rejects.toThrow(/indisponible/)
+  await db.boosterStock.put({ boosterId: id, quantity: 1, updatedAt: now })
+  await expect(buyBooster(id, db, now)).rejects.toThrow(/disponible en boutique/)
+  await expect(openBooster(id, db, now)).rejects.toThrow(/indisponible/)
   expect(await db.player.get('local')).toMatchObject({ fragments: 100, freePackStock: 5 })
-  expect((await db.boosterStock.get(booster.id))?.quantity).toBe(1)
+  expect((await db.boosterStock.get(id))?.quantity).toBe(1)
   expect(await db.drops.count()).toBe(0)
 })
 
-it.each(eventBoosters)('$title coûte 30 fragments et conserve sa carte après révélation et rechargement', async booster => {
+it('expire les deux boosters de Noël à minuit en préservant les cartes Snow Battle tirées', async () => {
+  const start = new Date(2026, 11, 1).getTime(), end = new Date(2027, 0, 1).getTime()
+  await updateSettings({ devEventAlwaysActive: false }, db)
+  await db.player.update('local', { fragments: 75 })
+  await expect(buyBooster(SNOW_BATTLE_BOOSTER_ID, db, start - 1)).rejects.toThrow(/disponible en boutique/)
+  await expect(buyBooster(SNOW_BATTLE_BOOSTER_ID, db, start)).resolves.toMatchObject({ fragmentsSpent: 30 })
+  await buyBooster(SNOW_BATTLE_BOOSTER_ID, db, end - 1)
+  await buyBooster(christmasBooster.id, db, end - 1)
+  const opening = await openBooster(SNOW_BATTLE_BOOSTER_ID, db, end - 1)
+  await expect(openBooster(SNOW_BATTLE_BOOSTER_ID, db, end)).resolves.toEqual(opening)
+  await finishOpening(opening.id, db)
+  for (const id of [SNOW_BATTLE_BOOSTER_ID, christmasBooster.id]) {
+    await expect(buyBooster(id, db, end)).rejects.toThrow(/disponible en boutique/)
+    await expect(openBooster(id, db, end)).rejects.toThrow(/indisponible/)
+  }
+  await initializeDatabase(db, end)
+  expect(await db.drops.count()).toBe(1)
+})
+
+it('vend Nouvel An du 1er au 15 janvier inclus et laisse ouvrir la réserve après la fermeture', async () => {
+  const start = new Date(2027, 0, 1).getTime(), end = new Date(2027, 0, 16).getTime()
+  await updateSettings({ devEventAlwaysActive: false }, db)
+  await db.player.update('local', { fragments: 90 })
+  await expect(buyBooster(NEW_YEAR_BOOSTER_ID, db, start - 1)).rejects.toThrow(/disponible en boutique/)
+  await expect(buyBooster(NEW_YEAR_BOOSTER_ID, db, start)).resolves.toMatchObject({ fragmentsSpent: 30 })
+  await expect(buyBooster(NEW_YEAR_BOOSTER_ID, db, end - 1)).resolves.toMatchObject({ fragmentsSpent: 30 })
+  await expect(buyBooster(NEW_YEAR_BOOSTER_ID, db, end)).rejects.toThrow(/disponible en boutique/)
+  expect((await openBooster(NEW_YEAR_BOOSTER_ID, db, end)).results).toHaveLength(1)
+  expect(await db.player.get('local')).toMatchObject({ fragments: 30, freePackStock: 5 })
+})
+
+it.each(eventBoosters)('$title coûte 30 fragments et conserve ses cartes après révélation et rechargement', async booster => {
   if (booster.id === 'hunger-games-2026') await updateSettings({ devEventAlwaysActive: false }, db)
   await db.player.update('local', { fragments: 30 })
   const purchases = await Promise.allSettled([buyBooster(booster.id, db, now), buyBooster(booster.id, db, now)])
   expect(purchases.filter(p => p.status === 'fulfilled')).toHaveLength(1)
   const [opening, concurrent] = await Promise.all([openBooster(booster.id, db, now), openBooster(booster.id, db, now)])
   expect(concurrent).toEqual(opening)
-  expect(opening.results).toHaveLength(1)
-  const [drop] = opening.results
-  expect(cardById.get(drop.cardId)?.eventId).toBe(booster.eventId)
-  expect(await db.drops.get(drop.dropId)).toMatchObject({ ...drop, status: 'owned' })
-  expect(await db.discoveries.count()).toBe(1)
+  expect(opening.results).toHaveLength(booster.cardsPerPack)
+  for (const drop of opening.results) {
+    expect(cardById.get(drop.cardId)?.eventId).toBe(booster.eventId)
+    expect(await db.drops.get(drop.dropId)).toMatchObject({ ...drop, status: 'owned' })
+  }
   expect(await db.player.get('local')).toMatchObject({ fragments: 0, freePackStock: 5 })
   expect((await db.boosterStock.get(booster.id))?.quantity).toBe(0)
   await updateSettings({ devEventAlwaysActive: false }, db)
@@ -129,11 +160,11 @@ it.each(eventBoosters)('$title coûte 30 fragments et conserve sa carte après r
   await finishOpening(opening.id, db)
   await initializeDatabase(db, now)
   expect(await db.openings.count()).toBe(0)
-  expect(await db.drops.get(drop.dropId)).toMatchObject({ ...drop, status: 'owned' })
-  expect(await db.discoveries.count()).toBe(1)
+  expect(await db.drops.count()).toBe(booster.cardsPerPack)
+  expect(await db.discoveries.count()).toBe(new Set(opening.results.map(variantKey)).size)
 })
 
-it.each(eventBoosters)('$title transfère sa carte permanente et reprend son ouverture hors événement', async booster => {
+it.each(eventBoosters)('$title transfère ses cartes permanentes et reprend son ouverture hors événement', async booster => {
   await db.player.update('local', { fragments: 30 })
   await buyBooster(booster.id, db, now)
   const opening = await openBooster(booster.id, db, now)
@@ -143,8 +174,10 @@ it.each(eventBoosters)('$title transfère sa carte permanente et reprend son ouv
     const contents = await exportSave((await ensureInstallation(target)).installationId, DEFAULT_PREFERENCES, db)
     await importSave(contents, target)
     expect(await openBooster(booster.id, target, now)).toEqual(opening)
-    expect(await target.definitions.get(opening.results[0].cardId)).toMatchObject({ eventId: booster.eventId })
-    expect(await target.drops.get(opening.results[0].dropId)).toMatchObject({ ...opening.results[0], status: 'owned' })
-    expect(await target.discoveries.count()).toBe(1)
+    for (const drop of opening.results) {
+      expect(await target.definitions.get(drop.cardId)).toMatchObject({ eventId: booster.eventId })
+      expect(await target.drops.get(drop.dropId)).toMatchObject({ ...drop, status: 'owned' })
+    }
+    expect(await target.discoveries.count()).toBe(new Set(opening.results.map(variantKey)).size)
   } finally { await target.delete() }
 })

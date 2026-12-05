@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom'
 import { boosters } from '../data/boosters'
 import { cardById } from '../data/cards'
 import { christmasBooster, christmasCardById } from '../data/christmas'
-import { EVENT_ROTATION_AT, eventBoosters, eventShopBoosters, HUNGER_GAMES_BOOSTER_ID } from '../data/events'
+import { canOpenEventBooster, eventBoosters, eventShopBoosters } from '../data/events'
 import { FREE_PACK_CAPACITY } from '../game/config'
 import { settleFreePackRecharge } from '../game/engine'
 import type { BoosterDefinition, OpenRecord } from '../game/types'
@@ -25,6 +25,7 @@ import { CardViewer } from '../components/CardViewer'
 import { CardBackdrop } from '../components/CardBackdrop'
 import { FinishDot } from '../components/FinishDot'
 import { useDeadlineReached, useNow } from '../components/useNow'
+import { useBoosterEventTime } from '../components/useBoosterEventTime'
 import { priorWeeklyBoosters, WEEKLY_BOOSTER_COLORS, WEEKLY_BOOSTER_ID, WEEKLY_BOOSTER_TITLE } from '../game/weeklyShop'
 import { dailyDefinition } from '../game/dailyShop'
 import { openDailyBooster } from '../storage/dailyShop'
@@ -38,7 +39,7 @@ export function BoostersPage() {
   const { player, pendingOpening, boosterStock, drops, weeklyShop, dailyShop } = useGame()
   const settings = useSettings()
   const { selectedBoosterId } = settings
-  const christmasSeason = useDeadlineReached(EVENT_ROTATION_AT, player.maxObservedClockAt)
+  const eventTime = useBoosterEventTime(player.maxObservedClockAt)
   const [busy, setBusy] = useState(false), [tearing, setTearing] = useState(false), [error, setError] = useState('')
   const [showRates, setShowRates] = useState(false)
   const [recapIndex, setRecapIndex] = useState<number | null>(null)
@@ -67,16 +68,15 @@ export function BoostersPage() {
   }] : [])], [boosterStock, weekly, daily, dailyPacks])
   const choices = useMemo(() => {
     const permanent = availableBoosters(boosters, stockRows)
-    const [featured, ...otherEvents] = eventShopBoosters(christmasSeason, settings)
-    const storedEvents = eventBoosters.filter(event => event.id !== featured.id &&
-      (event.id === HUNGER_GAMES_BOOSTER_ID || otherEvents.includes(event)))
+    const featured = eventShopBoosters(eventTime, settings)
+    const storedEvents = eventBoosters.filter(event => !featured.includes(event) && canOpenEventBooster(event.id, eventTime, settings))
     return [
-      ...permanent.slice(0, 2), featured, ...permanent.slice(2),
+      ...permanent.slice(0, 2), ...featured, ...permanent.slice(2),
       ...availableBoosters(weeklyDefinition ? [weeklyDefinition] : [], stockRows),
       ...availableBoosters(storedEvents, stockRows),
       ...dailyPacks.map(p => p.definition),
     ]
-  }, [stockRows, weeklyDefinition, christmasSeason, settings, dailyPacks])
+  }, [stockRows, weeklyDefinition, eventTime, settings, dailyPacks])
   const booster = choices.find(choice => choice.id === selectedBoosterId) || choices[0]
   const [openingView, setOpeningView] = useState<{ choices: BoosterDefinition[]; selectedId: string; quantity: number } | null>(null)
   const stageChoices = tearing && openingView ? openingView.choices : choices

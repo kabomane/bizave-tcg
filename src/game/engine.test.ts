@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { cards } from '../data/cards'
 import { boosters as publishedBoosters } from '../data/boosters'
+import { eventBoosters } from '../data/events'
 import memoryFrameIds from '../data/pools/memory-frame.json'
 import animaIsekaiIds from '../data/pools/anima-isekai.json'
 import { fixtureBoosters as boosters } from '../test-fixtures'
@@ -172,8 +173,8 @@ describe('économie', () => {
     for (const r of rarities) for (const f of finishes) for (const a of variants) mean += DEFAULT_RARITY_RATES[r] * DEFAULT_FINISH_RATES[f] * DEFAULT_ART_VARIANT_RATES[a] / 1_000_000 * getRecycleFragments(r, f, a)
     expect(mean).toBeCloseTo(4.149816, 8)
     expect(mean * 5).toBeCloseTo(20.74908, 8)
-    expect(cards.reduce((sum, c) => sum + variants.flatMap(a => finishes.map(f => getRecycleFragments(c.rarity, f, a))).reduce((a, b) => a + b), 0)).toBe(40136)
-    for (const booster of [...boosters, ...publishedBoosters]) {
+    expect(cards.reduce((sum, c) => sum + variants.flatMap(a => finishes.map(f => getRecycleFragments(c.rarity, f, a))).reduce((a, b) => a + b), 0)).toBe(40577)
+    for (const booster of [...boosters, ...publishedBoosters, ...eventBoosters]) {
       const offer = shopOffer(booster)
       if (!offer) continue
       const rates = resolveBoosterRates(booster)

@@ -6814,5 +6814,101 @@
       "fullArt": "center top"
     },
     "eventId": "new-year-2027"
+  },
+  {
+    "id": "snow-nana",
+    "title": "Snow Battle : Nana",
+    "rarity": "common",
+    "collectionId": "snow",
+    "description": "Manteau boutonné, écharpe nouée : même au milieu d'une bataille de neige, on reste élégante.",
+    "artwork": {
+      "standard": "/assets/cards/snow-nana/illustration.be2b1c44d4.webp",
+      "fullArt": "/assets/cards/snow-nana/illustration.be2b1c44d4.webp"
+    },
+    "artworkPosition": {
+      "standard": "center top",
+      "fullArt": "center top"
+    },
+    "eventId": "snow-battle-2026"
+  },
+  {
+    "id": "snow-thomas",
+    "title": "Snow Battle : Thomas",
+    "rarity": "common",
+    "collectionId": "snow",
+    "description": "Il fait coucou d'une main… l'autre est dans sa poche, autour d'une boule de neige.",
+    "artwork": {
+      "standard": "/assets/cards/snow-thomas/illustration.11ca22efa1.webp",
+      "fullArt": "/assets/cards/snow-thomas/illustration.11ca22efa1.webp"
+    },
+    "artworkPosition": {
+      "standard": "center top",
+      "fullArt": "center top"
+    },
+    "eventId": "snow-battle-2026"
+  },
+  {
+    "id": "snow-matthieu",
+    "title": "Snow Battle : Matthieu",
+    "rarity": "common",
+    "collectionId": "snow",
+    "description": "Premier à lancer, dernier à se rendre. Et il ne se rend jamais.",
+    "artwork": {
+      "standard": "/assets/cards/snow-matthieu/illustration.8bda0f4b5f.webp",
+      "fullArt": "/assets/cards/snow-matthieu/illustration.8bda0f4b5f.webp"
+    },
+    "artworkPosition": {
+      "standard": "center top",
+      "fullArt": "center top"
+    },
+    "eventId": "snow-battle-2026"
+  },
+  {
+    "id": "snow-eli",
+    "title": "Snow Battle : Eli",
+    "rarity": "common",
+    "collectionId": "snow",
+    "description": "Le sourire le plus innocent du quartier. C'est justement pour ça qu'il faut s'en méfier.",
+    "artwork": {
+      "standard": "/assets/cards/snow-eli/illustration.4c18782f8e.webp",
+      "fullArt": "/assets/cards/snow-eli/illustration.4c18782f8e.webp"
+    },
+    "artworkPosition": {
+      "standard": "center top",
+      "fullArt": "center top"
+    },
+    "eventId": "snow-battle-2026"
+  },
+  {
+    "id": "snow-dorian",
+    "title": "Snow Battle : Dorian",
+    "rarity": "common",
+    "collectionId": "snow",
+    "description": "Pour des raisons de censure, Dorian a été retiré de cette carte. L'équipe BIZAVE TCG tient à vous présenter ses non-excuses.",
+    "artwork": {
+      "standard": "/assets/cards/snow-dorian/illustration.0f2d5c56f6.webp",
+      "fullArt": "/assets/cards/snow-dorian/illustration.0f2d5c56f6.webp"
+    },
+    "artworkPosition": {
+      "standard": "center top",
+      "fullArt": "center top"
+    },
+    "eventId": "snow-battle-2026"
+  },
+  {
+    "id": "snow-bataille",
+    "title": "La grande bataille de neige",
+    "rarity": "legendary",
+    "collectionId": "snow",
+    "description": "Pas d'équipes, pas de règles, pas de pitié. Le dernier bonhomme debout rentre au chaud.",
+    "artwork": {
+      "standard": "/assets/cards/snow-bataille/illustration.3c906cea6f.webp",
+      "fullArt": "/assets/cards/snow-bataille/illustration.3c906cea6f.webp"
+    },
+    "artworkPosition": {
+      "standard": "center top",
+      "fullArt": "center top"
+    },
+    "eventId": "snow-battle-2026"
   }
 ]

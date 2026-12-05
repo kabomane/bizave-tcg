@@ -1,6 +1,6 @@
 # bizave-tcg.v1.6.4
 
-Version **bizave-tcg.v1.6.4** de **Bizave TCG**. Quatre boosters permanents : **Memory Frame**, 220 cartes, **Anima Isekai**, 220 cartes, **epico stellari**, 72 cartes partagées, et **rarity only**, 74 cartes rares. Le catalogue compte 454 modèles illustrés, dont 12 cartes événement permanentes et les promos Bizave TCG bêta (PR-001) et Merry Wifemas (PR-002).
+Version **bizave-tcg.v1.6.4** de **Bizave TCG**. Quatre boosters permanents : **Memory Frame**, 220 cartes, **Anima Isekai**, 220 cartes, **epico stellari**, 72 cartes partagées, et **rarity only**, 74 cartes rares. Le catalogue compte 460 modèles illustrés, dont 18 cartes événement permanentes et les promos Bizave TCG bêta (PR-001) et Merry Wifemas (PR-002).
 
 Jeu de collection privé et statique. React, Vite, TypeScript, Tailwind CSS v4, Dexie/IndexedDB. Aucun serveur applicatif, compte en ligne ou paiement.
 
@@ -200,7 +200,7 @@ Chaque build publie un identifiant technique indépendant des notes. Un bandeau 
 
 ### Page de mise à jour
 
-`src/data/update.ts` contient `UPDATE_VERSION` (actuellement 13) et `UPDATE_NOTE`. Lors d’une nouvelle annonce de mise à jour, incrémenter le compteur et remplacer la note. Le passage en 1.5.0 a son propre écran de transition.
+`src/data/update.ts` contient `UPDATE_VERSION` (actuellement 14) et `UPDATE_NOTE`. Lors d’une nouvelle annonce de mise à jour, incrémenter le compteur et remplacer la note. Le passage en 1.5.0 a son propre écran de transition.
 
 Au chargement uniquement, avant l’initialisation de la sauvegarde, l’app distingue un nouveau joueur d’une partie déjà existante. Un nouveau joueur sans clé reçoit directement le compteur actuel dans `localStorage.updated` et entre dans le jeu. Un joueur existant dont `updated` est absent, invalide ou inférieur au compteur passe par `/mise-a-jour`. Cette page autonome affiche « Bizave TCG a été mis à jour », la note et un bouton Continuer centré en bas. Continuer mémorise le compteur et redirige vers Boosters ; recharger avant confirmation présente à nouveau la page. Une valeur supérieure au compteur courant est conservée, notamment en cas de retour à une ancienne version.
 

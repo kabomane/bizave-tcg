@@ -1,7 +1,7 @@
 import { cards, cardById, archivedCards } from '../data/cards'
 import { boosters } from '../data/boosters'
 import { christmasBooster, christmasCards } from '../data/christmas'
-import { EVENT_ROTATION_AT, eventBoosters, eventShopBoosters, HUNGER_GAMES_BOOSTER_ID } from '../data/events'
+import { canOpenEventBooster, EVENT_ROTATION_AT, eventBoosters, eventShopBoosters, HUNGER_GAMES_BOOSTER_ID } from '../data/events'
 import { FREE_PACK_CAPACITY, FREE_PACK_INITIAL_STOCK, FREE_PACK_RECHARGE_MS } from '../game/config'
 import { canUseBoosterStock, shopOffer } from '../game/boosterAvailability'
 import { consumeFreePack, drawPack, getRecycleFragments, settleFreePackRecharge, uuid, variantKey, validateConfiguration } from '../game/engine'
@@ -68,7 +68,7 @@ export async function buyBooster(boosterId: string, database = db, now = Date.no
     if (!player) throw new Error('La sauvegarde locale est indisponible.')
     const time = observedTime(player, now)
     if ((boosterId === christmasBooster.id || eventBoosters.some(event => event.id === boosterId)) &&
-      !eventShopBoosters(time >= EVENT_ROTATION_AT, preferences).some(event => event.id === boosterId)) throw new Error('Ce booster n’est pas disponible en boutique.')
+      !eventShopBoosters(time, preferences).some(event => event.id === boosterId)) throw new Error('Ce booster n’est pas disponible en boutique.')
     const fragmentsSpent = fragmentPurchaseCost(price, preferences)
     if (player.fragments < fragmentsSpent) throw new Error('Vous n’avez pas assez de fragments.')
     const quantity = (await database.boosterStock.get(boosterId))?.quantity ?? 0
@@ -89,11 +89,10 @@ export async function openBooster(boosterId: string, database = db, now = Date.n
     const raw = await database.player.get('local')
     if (!raw) throw new Error('La sauvegarde locale est indisponible.')
     const time = observedTime(raw, now)
-    const christmasSeason = time >= EVENT_ROTATION_AT
     if (boosterId === HUNGER_GAMES_BOOSTER_ID) {
-      if (christmasSeason) await settleDailyShop(database, time)
+      if (time >= EVENT_ROTATION_AT) await settleDailyShop(database, time)
     } else if ((boosterId === christmasBooster.id || eventBoosters.some(event => event.id === boosterId)) &&
-      !eventShopBoosters(christmasSeason, await readSettings(database)).some(event => event.id === boosterId)) throw new Error('Ce booster est indisponible.')
+      !canOpenEventBooster(boosterId, time, await readSettings(database))) throw new Error('Ce booster est indisponible.')
     const weekly = boosterId === WEEKLY_BOOSTER_ID ? await database.weeklyShop.get('current') : undefined
     if (weekly && !isCurrentWeeklyPeriod(weekly, time)) throw new Error('Ce booster de la semaine a expiré.')
     const prior = weekly ? priorWeeklyBoosters(weekly)[0] : undefined

@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "cards": {
     "t-classique": 1,
     "t-voyageur": 2,
@@ -454,7 +454,13 @@
     "na-eli": 451,
     "na-matthieu": 452,
     "na-dorian": 453,
-    "na-bonne-annee": 454
+    "na-bonne-annee": 454,
+    "snow-nana": 455,
+    "snow-thomas": 456,
+    "snow-matthieu": 457,
+    "snow-eli": 458,
+    "snow-dorian": 459,
+    "snow-bataille": 460
   },
   "retired": []
 }

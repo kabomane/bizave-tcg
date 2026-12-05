@@ -174,5 +174,15 @@
     },
     "issuedAt": 1795903637417,
     "expiresAt": 1795990037417
+  },
+  {
+    "codeHash": "fff05674d3ed6f1ca2464caea9fa0d3388061522a6353fc017ab577dd38563f7",
+    "reward": {
+      "type": "booster",
+      "boosterId": "snow-battle-2026",
+      "quantity": 4
+    },
+    "issuedAt": 1796476760375,
+    "expiresAt": "2027-01-01T00:00:00"
   }
 ]

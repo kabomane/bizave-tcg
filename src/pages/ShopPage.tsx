@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, Clock3 } from 'lucide-react'
 import { useGame } from '../components/useGame'
-import { useClockValue, useDeadlineReached, useNow } from '../components/useNow'
+import { useClockValue, useNow } from '../components/useNow'
+import { useBoosterEventTime } from '../components/useBoosterEventTime'
 import { BoosterPack } from '../components/BoosterPack'
 import { BoosterSectionHeading } from '../components/BoosterSectionHeading'
 import { ShopCarousel } from '../components/ShopCarousel'
@@ -58,8 +59,8 @@ export function ShopPage() {
   const settings = useSettings()
   const [error, setError] = useState(''), [busy, setBusy] = useState<string | null>(null), [showRates, setShowRates] = useState(false)
   const lock = useRef(false)
-  const christmasSeason = useDeadlineReached(EVENT_ROTATION_AT, player.maxObservedClockAt)
-  const eventOffers = eventShopBoosters(christmasSeason, settings)
+  const eventTime = useBoosterEventTime(player.maxObservedClockAt)
+  const eventOffers = eventShopBoosters(eventTime, settings)
   const dailyExpired = useClockValue(now => !!daily && Math.max(now, player.maxObservedClockAt) >= daily.renewAt)
   const weeklyExpired = useClockValue(now => !!weekly && Math.max(now, player.maxObservedClockAt) >= weekly.rerollAt)
   const dailyClosed = useClockValue(now => !!daily && Math.max(now, player.maxObservedClockAt) >= daily.renewAt - SALES_CLOSE_MS)
@@ -75,7 +76,7 @@ export function ShopPage() {
     } catch (e) { setError(errorText(e)); await Promise.all([refreshDailyShop(), refreshWeeklyShop()]).catch(() => {}) }
     finally { lock.current = false; setBusy(null) }
   }
-  const bundle = christmasSeason && daily?.bundle.boosterId === HUNGER_GAMES_BOOSTER_ID ? undefined : daily?.bundle
+  const bundle = eventTime >= EVENT_ROTATION_AT && daily?.bundle.boosterId === HUNGER_GAMES_BOOSTER_ID ? undefined : daily?.bundle
   const definition = bundle && dailyDefinition(bundle.boosterId)
   return <section className="weekly-shop-page redesigned-shop">
     <BoosterSectionHeading title="Boutique" linkTo="/" linkLabel="Vos boosters" back onShowRates={() => setShowRates(true)} />

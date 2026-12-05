@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { boosters } from '../data/boosters'
-import { christmasBooster } from '../data/christmas'
-import { HUNGER_GAMES_BOOSTER_ID } from '../data/events'
+import { christmasEventBoosters, HUNGER_GAMES_BOOSTER_ID, NEW_YEAR_BOOSTER_ID } from '../data/events'
 import { shopBoosters, shopOffer } from '../game/boosterAvailability'
 import type { BoosterDefinition } from '../game/types'
 import { buyBooster } from '../storage/services'
@@ -23,11 +22,16 @@ export function PermanentBoosterShop({ eventOffers }: { eventOffers: readonly Bo
     lock.current = true; setBusy(id); setError('')
     try { await buyBooster(id); setPurchased({ id, receipt: ++receiptSequence.current }) } catch (e) { setError(errorText(e)) } finally { lock.current = false; setBusy(null) }
   }
-  const groups = [{ title: 'Boosters permanents', note: '', offers: shopBoosters(boosters) }, ...eventOffers.map(booster => ({
-    title: booster.id === christmasBooster.id ? 'Événement de Noël' : `Événement ${booster.title}`,
-    note: booster.id === HUNGER_GAMES_BOOSTER_ID ? 'Jusqu’au 30 novembre à 23h59' : '',
-    offers: [booster],
-  }))]
+  const christmas = eventOffers.filter(booster => christmasEventBoosters.includes(booster))
+  const groups = [
+    { title: 'Boosters permanents', note: '', offers: shopBoosters(boosters) },
+    ...(christmas.length ? [{ title: 'Événement de Noël', note: 'Jusqu’au 31 décembre à 23h59', offers: christmas }] : []),
+    ...eventOffers.filter(booster => !christmasEventBoosters.includes(booster)).map(booster => ({
+      title: `Événement ${booster.title}`,
+      note: booster.id === HUNGER_GAMES_BOOSTER_ID ? 'Jusqu’au 30 novembre à 23h59' : booster.id === NEW_YEAR_BOOSTER_ID ? 'Jusqu’au 15 janvier à 23h59' : '',
+      offers: [booster],
+    })),
+  ]
   return <div className="permanent-shop">{groups.map(group => <section key={group.title} aria-label={group.title}>
     {group.title !== 'Boosters permanents' && <div className="section-line"><h3>{group.title}{group.note && <> · <span>{group.note}</span></>}</h3></div>}
     <div className="permanent-grid">{group.offers.map(booster => {

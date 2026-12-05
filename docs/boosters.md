@@ -1,6 +1,6 @@
 # Paquets, boutique et stocks
 
-Quatre paquets permanents sont configurés : **Memory Frame** (220 cartes, gratuit ou 70 fragments), **Anima Isekai** (220 cartes, gratuit ou 50 fragments), **epico stellari** (72 cartes actuellement, boutique uniquement à 700 fragments) et **rarity only** (74 rares actuellement, boutique uniquement à 400 fragments). Ils contiennent cinq cartes par ouverture. Legenda completa est exclusif aux lots journaliers (1 600 fragments avant remise, cinq légendaires garanties). Lucky Boost est défini par la semaine. Merry Xmas, Hunger Games et Nouvel An sont réservés à leurs événements. Les autres paquets des tests restent des fixtures.
+Quatre paquets permanents sont configurés : **Memory Frame** (220 cartes, gratuit ou 70 fragments), **Anima Isekai** (220 cartes, gratuit ou 50 fragments), **epico stellari** (72 cartes actuellement, boutique uniquement à 700 fragments) et **rarity only** (74 rares actuellement, boutique uniquement à 400 fragments). Ils contiennent cinq cartes par ouverture. Legenda completa est exclusif aux lots journaliers (1 600 fragments avant remise, cinq légendaires garanties). Lucky Boost est défini par la semaine. Merry Xmas, Snow Battle, Hunger Games et Nouvel An sont vendus pendant leurs événements. Les autres paquets des tests restent des fixtures.
 
 ## Rendu des paquets
 
@@ -70,11 +70,11 @@ Les transactions rendent atomiques l’achat (fragments et stock) et l’ouvertu
 
 ### Événements à cartes permanentes
 
-`src/data/events.ts` définit **Hunger Games 2026** (`hunger-games-2026`) et **Nouvel An 2027** (`new-year-2027`). Chaque booster coûte **30 fragments**, contient **une carte** parmi six, utilise le bloc acrylique et l'animation à une carte de Noël. Le récapitulatif et la collection suivent le circuit permanent : carte détenue, découverte, reprise d'ouverture et transfert de sauvegarde. Les vingt cadeaux de Noël gardent leur comportement temporaire.
+**Hunger Games 2026**, **Snow Battle** et **Nouvel An 2027** coûtent **30 fragments** et contiennent **une carte** par booster. Ils utilisent le bloc acrylique. Leurs cartes rejoignent la collection et peuvent être transférées avec la sauvegarde. Les vingt cadeaux de Merry Xmas sont temporaires.
 
-Merry Xmas remplace Hunger Games en boutique le 1er décembre 2026 à 00 h, dans le fuseau de l’appareil. Les exemplaires Hunger Games restent ouvrables, y compris les boosters du dernier lot du jour, transférés dans la réserve au renouvellement. Le booster de l’événement en cours occupe la troisième position de Vos boosters. Son ouverture nécessite un exemplaire en réserve. Nouvel An reste désactivé par défaut. L’option « Événement toujours actif » affiche les trois offres en développement.
+Merry Xmas et Snow Battle sont disponibles du 1er au 31 décembre 2026. Nouvel An prend le relais du 1er au 15 janvier 2027 inclus. Les dates suivent le fuseau de l’appareil. Les boosters de l’événement en cours figurent après les deux boosters de base dans Vos boosters, même avec un stock vide. À la fin de Noël, les boosters Merry Xmas et Snow Battle expirent. Les exemplaires Hunger Games et Nouvel An restent ouvrables après la fin des ventes. Les boosters Hunger Games du dernier lot du jour sont transférés dans la réserve au renouvellement. L’option « Événement toujours actif » affiche les quatre offres en développement.
 
-Les douze modèles sont dans le catalogue avec `eventId`, numéros 441 à 452. Le moteur exige un booster portant le même `eventId` pour les tirer. Les pools actuels (y compris par rareté), Lucky Boost et les vitrines du jour et de la semaine les excluent. Hunger Games utilise 70 % de communes (14 % par carte) et 30 % de légendaire ; mate 50 %, holographique 30 %, alternative 20 % ; classique 60 %, Full Art 40 %. Les trois tirages sont indépendants. Nouvel An conserve 90 % de communes et 10 % de légendaire, avec les taux habituels de finition (mate 81 %, holographique 15 %, alternative 4 %) et d'illustration (classique 92 %, Full Art 8 %).
+Le catalogue associe six modèles à chacun des trois boosters via `eventId`. Le moteur exige un booster avec le même `eventId` pour les tirer. Les pools permanents, Lucky Boost et les vitrines aléatoires les excluent. Les trois boosters partagent les mêmes taux par carte. Les raretés sont commune à 70 % (14 % par modèle) et légendaire à 30 %. Les finitions sont mate à 50 %, holographique à 30 % et alternative à 20 %. Les illustrations sont classique à 60 % et Full Art à 40 %. Les tirages sont indépendants, avec doublons possibles.
 
 ### Éditions courantes
 
